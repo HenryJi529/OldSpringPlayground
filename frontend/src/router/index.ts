@@ -9,6 +9,8 @@ const router = createRouter({
     { path: '/', name: 'root', redirect: { name: 'chat' } },
     { path: '/login', name: 'login', component: LoginView },
     { path: '/chat', name: 'chat', component: ChatView, meta: { requiresAuth: true } },
+    // G6 体积较大，按需加载，避免拖慢聊天页首屏。
+    { path: '/graph', name: 'graph', component: () => import('../views/GraphView.vue'), meta: { requiresAuth: true } },
   ],
 })
 

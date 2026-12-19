@@ -4,6 +4,9 @@
       <div class="brand"><span class="brand-icon">✨</span>AI问数</div>
       <div class="chat-header-actions">
         <span class="chat-account">{{ auth.account }}</span>
+        <a-button size="small" shape="round" @click="onOpenGraph">
+          <ApartmentOutlined /> 本体图
+        </a-button>
         <a-button size="small" shape="round" @click="onNewSession">
           <PlusOutlined /> 新会话
         </a-button>
@@ -98,7 +101,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { PlusOutlined, ArrowUpOutlined, StopOutlined } from '@ant-design/icons-vue'
+import { ApartmentOutlined, PlusOutlined, ArrowUpOutlined, StopOutlined } from '@ant-design/icons-vue'
 import { useAuthStore } from '../stores/auth'
 import { useChatStore } from '../stores/chat'
 import ThinkBlock from '../components/ThinkBlock.vue'
@@ -134,6 +137,10 @@ function onSend() {
 
 function onNewSession() {
   chat.newSession()
+}
+
+function onOpenGraph() {
+  router.push({ name: 'graph' })
 }
 
 function onLogout() {

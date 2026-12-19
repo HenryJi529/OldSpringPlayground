@@ -7,7 +7,7 @@ spring:
     livereload:
       enabled: false
   datasource:
-    url: jdbc:mysql://localhost:3306/old_springboot?useUnicode=true&characterEncoding=utf-8&useSSL=false&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://localhost:3306/njcb?useUnicode=true&characterEncoding=utf-8&useSSL=false&allowPublicKeyRetrieval=true
     username: root
     password: 1234asdw
     driver-class-name: com.mysql.jdbc.Driver
@@ -45,6 +45,14 @@ logging:
       max-file-size: 50MB
       max-history: 30
 
+springdoc:
+  api-docs:
+    path: /docs/json
+  swagger-ui:
+    path: /docs/ui
+  packagesToScan:
+    - com.morningstar.old.demo.controller
+    - com.morningstar.old.system.controller
 
 app:
   jwt:
@@ -105,6 +113,7 @@ app:
         # 均为本应用内嵌的 MCP server（/mcp/** 已白名单，自调用不会被认证拦截）
         endpoints:
           demo: "http://localhost:8088/mcp/demo"
+          quest: "http://localhost:8088/mcp/quest"
         signing:
           private-key: "${MCP_PRIVATE_KEY}"
           public-key: "${MCP_PUBLIC_KEY}"
@@ -114,12 +123,2528 @@ app:
         # 信任名册：iss → 该签发方的公钥（X.509 单行 base64）。新调用方接入 = 对方自产密钥对 + 此处登记公钥
         issuers:
           self: "${MCP_PUBLIC_KEY}"
-
-springdoc:
-  api-docs:
-    path: /docs/json
-  swagger-ui:
-    path: /docs/ui
-  packagesToScan:
-    - com.morningstar.old.demo.controller
-    - com.morningstar.old.system.controller
+  # QUEST-GENERATOR:BEGIN
+  # 智能问数语义配置：bank 库物理层、语义层与码值层；行数为配置生成时的实测快照
+  quest:
+    tables:
+      - id: "table:accounts"
+        name: "账户"
+        description: "银行账户核心信息，关联客户与网点"
+        rows: 20000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE accounts (
+            id int NOT NULL AUTO_INCREMENT,
+            account_number varchar(10) NOT NULL,
+            balance decimal(14,2) NOT NULL,
+            branch_id int NOT NULL,
+            customer_id int NOT NULL,
+            opened_date date NOT NULL,
+            status varchar(6) NOT NULL,
+            type varchar(8) NOT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY (account_number),
+            FOREIGN KEY (branch_id) REFERENCES branches (id),
+            FOREIGN KEY (customer_id) REFERENCES customers (id)
+          );
+      - id: "table:addresses"
+        name: "客户地址"
+        description: "客户地址信息，与客户一对一"
+        rows: 12000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE addresses (
+            id int NOT NULL AUTO_INCREMENT,
+            city varchar(40) NOT NULL,
+            country varchar(120) NOT NULL,
+            customer_id int NOT NULL,
+            postal_code varchar(10) NOT NULL,
+            state varchar(3) NOT NULL,
+            street varchar(101) NOT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY (customer_id),
+            FOREIGN KEY (customer_id) REFERENCES customers (id)
+          );
+      - id: "table:atm_machines"
+        name: "自动柜员机"
+        description: "网点自动柜员机及现金状态"
+        aliases: ["柜员机"]
+        rows: 60
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE atm_machines (
+            id int NOT NULL AUTO_INCREMENT,
+            branch_id int NOT NULL,
+            cash_balance decimal(14,2) NOT NULL,
+            location_description varchar(13) NOT NULL,
+            status varchar(14) NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (branch_id) REFERENCES branches (id)
+          );
+      - id: "table:atm_transactions"
+        name: "柜员机交易"
+        description: "通过自动柜员机发生的交易"
+        rows: 80000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE atm_transactions (
+            id int NOT NULL AUTO_INCREMENT,
+            amount int NOT NULL,
+            atm_id int NOT NULL,
+            card_id int NOT NULL,
+            timestamp datetime NOT NULL,
+            transaction_type varchar(15) NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (atm_id) REFERENCES atm_machines (id),
+            FOREIGN KEY (card_id) REFERENCES cards (id)
+          );
+      - id: "table:audit_logs"
+        name: "审计日志"
+        description: "员工对业务数据的操作审计"
+        rows: 20000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE audit_logs (
+            id int NOT NULL AUTO_INCREMENT,
+            action varchar(6) NOT NULL,
+            employee_id int NOT NULL,
+            record_id int NOT NULL,
+            table_name varchar(9) NOT NULL,
+            timestamp datetime NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (employee_id) REFERENCES employees (id)
+          );
+      - id: "table:bill_payments"
+        name: "账单缴费"
+        description: "账户账单缴费记录"
+        rows: 30000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE bill_payments (
+            id int NOT NULL AUTO_INCREMENT,
+            account_id int NOT NULL,
+            amount decimal(14,2) NOT NULL,
+            payee_account_number varchar(8) NOT NULL,
+            payee_name varchar(14) NOT NULL,
+            payment_date date NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (account_id) REFERENCES accounts (id)
+          );
+      - id: "table:branch_addresses"
+        name: "网点地址"
+        description: "网点地址信息，与网点一对一"
+        rows: 20
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE branch_addresses (
+            id int NOT NULL AUTO_INCREMENT,
+            branch_id int NOT NULL,
+            city varchar(40) NOT NULL,
+            country varchar(120) NOT NULL,
+            postal_code varchar(10) NOT NULL,
+            state varchar(3) NOT NULL,
+            street varchar(101) NOT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY (branch_id),
+            FOREIGN KEY (branch_id) REFERENCES branches (id)
+          );
+      - id: "table:branches"
+        name: "银行网点"
+        description: "银行网点基础信息"
+        aliases: ["分行"]
+        rows: 20
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE branches (
+            id int NOT NULL AUTO_INCREMENT,
+            email varchar(29) NOT NULL,
+            name varchar(20) NOT NULL,
+            phone varchar(26) NOT NULL,
+            routing_number varchar(9) NOT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY (email),
+            UNIQUE KEY (name),
+            UNIQUE KEY (routing_number)
+          );
+      - id: "table:cards"
+        name: "银行卡"
+        description: "与账户一对一关联的银行卡"
+        rows: 15000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE cards (
+            id int NOT NULL AUTO_INCREMENT,
+            account_id int NOT NULL,
+            card_number varchar(19) NOT NULL,
+            cvv varchar(120) NOT NULL,
+            expiration_date date NOT NULL,
+            pin_hash varchar(60) NOT NULL,
+            status varchar(7) NOT NULL,
+            type varchar(6) NOT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY (account_id),
+            FOREIGN KEY (account_id) REFERENCES accounts (id)
+          );
+      - id: "table:credit_lines"
+        name: "循环授信"
+        description: "客户循环授信额度及利率"
+        rows: 3000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE credit_lines (
+            id int NOT NULL AUTO_INCREMENT,
+            balance decimal(14,2) NOT NULL,
+            credit_limit decimal(12,2) NOT NULL,
+            customer_id int NOT NULL,
+            interest_rate decimal(14,2) NOT NULL,
+            status varchar(6) NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (customer_id) REFERENCES customers (id)
+          );
+      - id: "table:currency_rates"
+        name: "币种汇率"
+        description: "币种之间的汇率参考数据"
+        rows: 12
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE currency_rates (
+            id int NOT NULL AUTO_INCREMENT,
+            base_currency varchar(3) NOT NULL,
+            exchange_rate decimal(14,6) NOT NULL,
+            last_updated datetime NOT NULL,
+            target_currency varchar(3) NOT NULL,
+            PRIMARY KEY (id)
+          );
+      - id: "table:customer_support_tickets"
+        name: "客服工单"
+        description: "客户提交的客服工单"
+        rows: 6000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE customer_support_tickets (
+            id int NOT NULL AUTO_INCREMENT,
+            created_date datetime NOT NULL,
+            customer_id int NOT NULL,
+            description varchar(18) NOT NULL,
+            employee_id int NOT NULL,
+            status varchar(8) NOT NULL,
+            subject varchar(20) NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (customer_id) REFERENCES customers (id),
+            FOREIGN KEY (employee_id) REFERENCES employees (id)
+          );
+      - id: "table:customers"
+        name: "客户档案"
+        description: "客户基础档案"
+        aliases: ["客户信息表"]
+        rows: 12000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE customers (
+            id int NOT NULL AUTO_INCREMENT,
+            date_of_birth date NOT NULL,
+            email varchar(78) NOT NULL,
+            first_name varchar(30) NOT NULL,
+            last_name varchar(44) NOT NULL,
+            phone varchar(26) NOT NULL,
+            tax_identifier varchar(12) NOT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY (email),
+            UNIQUE KEY (tax_identifier)
+          );
+      - id: "table:departments"
+        name: "部门"
+        description: "网点内部的部门信息"
+        rows: 60
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE departments (
+            id int NOT NULL AUTO_INCREMENT,
+            branch_id int NOT NULL,
+            name varchar(17) NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (branch_id) REFERENCES branches (id)
+          );
+      - id: "table:direct_deposits"
+        name: "工资直存"
+        description: "雇主向账户进行的周期性工资直存"
+        rows: 6000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE direct_deposits (
+            id int NOT NULL AUTO_INCREMENT,
+            account_id int NOT NULL,
+            active_status varchar(7) NOT NULL,
+            amount decimal(14,2) NOT NULL,
+            employer_name varchar(114) NOT NULL,
+            frequency varchar(8) NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (account_id) REFERENCES accounts (id)
+          );
+      - id: "table:employee_departments"
+        name: "员工任职关系"
+        description: "员工与部门的任职关系"
+        rows: 300
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE employee_departments (
+            id int NOT NULL AUTO_INCREMENT,
+            department_id int NOT NULL,
+            employee_id int NOT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY (employee_id),
+            FOREIGN KEY (department_id) REFERENCES departments (id),
+            FOREIGN KEY (employee_id) REFERENCES employees (id)
+          );
+      - id: "table:employees"
+        name: "员工"
+        description: "银行员工及其所属网点"
+        rows: 300
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE employees (
+            id int NOT NULL AUTO_INCREMENT,
+            branch_id int NOT NULL,
+            email varchar(78) NOT NULL,
+            first_name varchar(30) NOT NULL,
+            hire_date date NOT NULL,
+            last_name varchar(44) NOT NULL,
+            phone varchar(26) NOT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY (email),
+            FOREIGN KEY (branch_id) REFERENCES branches (id)
+          );
+      - id: "table:investment_assets"
+        name: "持仓资产"
+        description: "投资组合中的持仓资产"
+        rows: 9000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE investment_assets (
+            id int NOT NULL AUTO_INCREMENT,
+            asset_type varchar(9) NOT NULL,
+            investment_id int NOT NULL,
+            purchase_date date NOT NULL,
+            purchase_price decimal(14,2) NOT NULL,
+            quantity decimal(14,4) NOT NULL,
+            symbol varchar(4) NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (investment_id) REFERENCES investments (id)
+          );
+      - id: "table:investments"
+        name: "投资组合"
+        description: "客户拥有的投资组合"
+        rows: 3000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE investments (
+            id int NOT NULL AUTO_INCREMENT,
+            created_date date NOT NULL,
+            customer_id int NOT NULL,
+            portfolio_name varchar(12) NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (customer_id) REFERENCES customers (id)
+          );
+      - id: "table:kyc_documents"
+        name: "身份核验证件"
+        description: "客户身份核验证件，与客户一对一"
+        aliases: ["客户核验证件"]
+        rows: 12000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE kyc_documents (
+            id int NOT NULL AUTO_INCREMENT,
+            customer_id int NOT NULL,
+            document_number varchar(13) NOT NULL,
+            document_type varchar(14) NOT NULL,
+            expiry_date date NOT NULL,
+            verification_status varchar(8) NOT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY (customer_id),
+            UNIQUE KEY (document_number),
+            FOREIGN KEY (customer_id) REFERENCES customers (id)
+          );
+      - id: "table:loan_payments"
+        name: "贷款还款"
+        description: "贷款还款及本金利息拆分"
+        rows: 50000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE loan_payments (
+            id int NOT NULL AUTO_INCREMENT,
+            amount decimal(14,2) NOT NULL,
+            interest_paid decimal(14,2) NOT NULL,
+            loan_id int NOT NULL,
+            payment_date date NOT NULL,
+            principal_paid decimal(14,2) NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (loan_id) REFERENCES loans (id)
+          );
+      - id: "table:loans"
+        name: "贷款"
+        description: "客户贷款合同及期限利率"
+        aliases: ["借款记录"]
+        rows: 3000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE loans (
+            id int NOT NULL AUTO_INCREMENT,
+            amount decimal(14,2) NOT NULL,
+            branch_id int NOT NULL,
+            customer_id int NOT NULL,
+            interest_rate decimal(14,2) NOT NULL,
+            loan_number varchar(11) NOT NULL,
+            start_date date NOT NULL,
+            status varchar(9) NOT NULL,
+            term_months int NOT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY (loan_number),
+            FOREIGN KEY (branch_id) REFERENCES branches (id),
+            FOREIGN KEY (customer_id) REFERENCES customers (id)
+          );
+      - id: "table:merchant_accounts"
+        name: "商户账户"
+        description: "客户名下的商户账户"
+        rows: 2000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE merchant_accounts (
+            id int NOT NULL AUTO_INCREMENT,
+            business_name varchar(114) NOT NULL,
+            customer_id int NOT NULL,
+            merchant_category_code varchar(4) NOT NULL,
+            status varchar(9) NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (customer_id) REFERENCES customers (id)
+          );
+      - id: "table:mortgages"
+        name: "房产抵押"
+        description: "与贷款一对一关联的房产抵押信息"
+        rows: 1000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE mortgages (
+            id int NOT NULL AUTO_INCREMENT,
+            down_payment decimal(14,2) NOT NULL,
+            loan_id int NOT NULL,
+            property_address varchar(101) NOT NULL,
+            property_value decimal(14,2) NOT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY (loan_id),
+            FOREIGN KEY (loan_id) REFERENCES loans (id)
+          );
+      - id: "table:overdraft_protections"
+        name: "透支保护"
+        description: "账户透支保护及关联账户"
+        rows: 2000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE overdraft_protections (
+            id int NOT NULL AUTO_INCREMENT,
+            account_id int NOT NULL,
+            linked_account_id int NOT NULL,
+            protection_limit decimal(10,2) NOT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY (account_id),
+            FOREIGN KEY (account_id) REFERENCES accounts (id),
+            FOREIGN KEY (linked_account_id) REFERENCES accounts (id)
+          );
+      - id: "table:pos_terminals"
+        name: "销售点终端"
+        description: "商户账户名下的销售点终端"
+        aliases: ["销售终端"]
+        rows: 4000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE pos_terminals (
+            id int NOT NULL AUTO_INCREMENT,
+            merchant_account_id int NOT NULL,
+            serial_number varchar(12) NOT NULL,
+            status varchar(7) NOT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY (serial_number),
+            FOREIGN KEY (merchant_account_id) REFERENCES merchant_accounts (id)
+          );
+      - id: "table:pos_transactions"
+        name: "销售点交易"
+        description: "通过销售点终端发生的银行卡交易"
+        rows: 120000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE pos_transactions (
+            id int NOT NULL AUTO_INCREMENT,
+            amount decimal(14,2) NOT NULL,
+            authorization_code varchar(6) NOT NULL,
+            card_id int NOT NULL,
+            terminal_id int NOT NULL,
+            timestamp datetime NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (card_id) REFERENCES cards (id),
+            FOREIGN KEY (terminal_id) REFERENCES pos_terminals (id)
+          );
+      - id: "table:safe_deposit_boxes"
+        name: "保管箱"
+        description: "网点保管箱及租用状态"
+        rows: 200
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE safe_deposit_boxes (
+            id int NOT NULL AUTO_INCREMENT,
+            annual_fee decimal(8,2) NOT NULL,
+            box_number varchar(6) NOT NULL,
+            branch_id int NOT NULL,
+            size varchar(6) NOT NULL,
+            status varchar(9) NOT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY (box_number),
+            FOREIGN KEY (branch_id) REFERENCES branches (id)
+          );
+      - id: "table:safe_deposit_leases"
+        name: "保管箱租约"
+        description: "客户保管箱租约"
+        rows: 500
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE safe_deposit_leases (
+            id int NOT NULL AUTO_INCREMENT,
+            box_id int NOT NULL,
+            customer_id int NOT NULL,
+            end_date date NULL,
+            start_date date NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (box_id) REFERENCES safe_deposit_boxes (id),
+            FOREIGN KEY (customer_id) REFERENCES customers (id)
+          );
+      - id: "table:standing_orders"
+        name: "定期转账指令"
+        description: "账户之间周期性自动转账指令"
+        rows: 4000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE standing_orders (
+            id int NOT NULL AUTO_INCREMENT,
+            amount decimal(14,2) NOT NULL,
+            destination_account_id int NOT NULL,
+            frequency varchar(9) NOT NULL,
+            next_run_date date NOT NULL,
+            source_account_id int NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (destination_account_id) REFERENCES accounts (id),
+            FOREIGN KEY (source_account_id) REFERENCES accounts (id)
+          );
+      - id: "table:support_messages"
+        name: "工单消息"
+        description: "客服工单内的沟通消息"
+        rows: 18000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE support_messages (
+            id int NOT NULL AUTO_INCREMENT,
+            message varchar(28) NOT NULL,
+            sender_type varchar(8) NOT NULL,
+            sent_date datetime NOT NULL,
+            ticket_id int NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (ticket_id) REFERENCES customer_support_tickets (id)
+          );
+      - id: "table:transactions"
+        name: "账户交易流水"
+        description: "账户存取款、手续费和利息等交易流水"
+        aliases: ["交易流水", "账务流水"]
+        rows: 1000000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE transactions (
+            id int NOT NULL AUTO_INCREMENT,
+            account_id int NOT NULL,
+            amount decimal(14,2) NOT NULL,
+            description varchar(15) NOT NULL,
+            timestamp datetime NOT NULL,
+            type varchar(10) NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (account_id) REFERENCES accounts (id)
+          );
+      - id: "table:transfers"
+        name: "转账记录"
+        description: "两个账户之间的转账记录"
+        aliases: ["转账"]
+        rows: 50000
+        definition: |
+          -- 根据 bank 数据库元数据重建，非 SHOW CREATE TABLE 原文
+          CREATE TABLE transfers (
+            id int NOT NULL AUTO_INCREMENT,
+            amount decimal(14,2) NOT NULL,
+            description varchar(10) NOT NULL,
+            destination_account_id int NOT NULL,
+            source_account_id int NOT NULL,
+            timestamp datetime NOT NULL,
+            PRIMARY KEY (id),
+            FOREIGN KEY (destination_account_id) REFERENCES accounts (id),
+            FOREIGN KEY (source_account_id) REFERENCES accounts (id)
+          );
+    columns:
+      - id: "column:accounts.id"
+        name: "账户内部标识"
+        description: "账户记录的数据库内部标识，用于关联银行卡、交易和转账等记录；不是对外银行账号。"
+      - id: "column:accounts.account_number"
+        name: "银行账号"
+        description: "客户办理业务时使用的对外银行账号，可按账号精确定位账户；与账户内部标识不同。"
+      - id: "column:accounts.balance"
+        name: "账户余额"
+        description: "账户当前账面余额，用于余额查询和汇总；不是授信余额或柜员机现金余额。"
+      - id: "column:accounts.branch_id"
+        name: "银行网点内部标识"
+        description: "银行网点的数据库内部标识，用于关联账户、员工和设备等记录；不是网点路由号码。"
+      - id: "column:accounts.customer_id"
+        name: "客户档案内部标识"
+        description: "客户档案的数据库内部标识，用于关联地址、账户、贷款和投资等记录；不是证件号码。"
+      - id: "column:accounts.opened_date"
+        name: "开户日期"
+        description: "账户开立日期，用于按开户时间筛选或统计新增账户。"
+      - id: "column:accounts.status"
+        name: "账户状态"
+        description: "账户当前业务状态，用于筛选和分组账户。"
+      - id: "column:accounts.type"
+        name: "账户类型"
+        description: "账户业务类型，用于区分企业、支票和储蓄账户。"
+      - id: "column:addresses.id"
+        name: "客户地址内部标识"
+        description: "客户地址记录的数据库内部标识；不是客户标识或邮政编码。"
+      - id: "column:addresses.city"
+        name: "城市"
+        description: "地址所属城市，用于客户或网点地址筛选和分组。"
+      - id: "column:addresses.country"
+        name: "国家"
+        description: "地址所属国家，用于客户或网点地址筛选和分组。"
+      - id: "column:addresses.customer_id"
+        name: "客户档案内部标识"
+        description: "客户档案的数据库内部标识，用于关联地址、账户、贷款和投资等记录；不是证件号码。"
+      - id: "column:addresses.postal_code"
+        name: "邮政编码"
+        description: "地址的邮政编码，用于区域匹配和邮寄信息查询。"
+      - id: "column:addresses.state"
+        name: "州或省份"
+        description: "地址所属州或省份，用于客户或网点地址筛选和分组。"
+      - id: "column:addresses.street"
+        name: "街道地址"
+        description: "地址的街道及门牌信息，用于展示或匹配详细地址。"
+      - id: "column:atm_machines.id"
+        name: "自动柜员机内部标识"
+        description: "自动柜员机的数据库内部标识，用于关联柜员机交易；不是网点标识。"
+      - id: "column:atm_machines.branch_id"
+        name: "银行网点内部标识"
+        description: "银行网点的数据库内部标识，用于关联账户、员工和设备等记录；不是网点路由号码。"
+      - id: "column:atm_machines.cash_balance"
+        name: "现金余额"
+        description: "柜员机当前现金余额，用于设备现金监控；不是客户账户余额。"
+      - id: "column:atm_machines.location_description"
+        name: "位置说明"
+        description: "柜员机安装位置的文字说明，用于查找设备或理解交易场所。"
+      - id: "column:atm_machines.status"
+        name: "柜员机状态"
+        description: "柜员机当前服务状态，用于筛选可服务或停止服务的设备。"
+      - id: "column:atm_transactions.id"
+        name: "柜员机交易内部标识"
+        description: "柜员机交易记录的数据库内部标识；不是银行卡号或账户流水标识。"
+      - id: "column:atm_transactions.amount"
+        name: "交易金额"
+        description: "柜员机、销售点或账户流水中实际发生的单笔交易金额；三张表可能记录同一业务事件，跨表汇总前必须确认数据范围和重复记录。"
+      - id: "column:atm_transactions.atm_id"
+        name: "自动柜员机内部标识"
+        description: "自动柜员机的数据库内部标识，用于关联柜员机交易；不是网点标识。"
+      - id: "column:atm_transactions.card_id"
+        name: "银行卡内部标识"
+        description: "银行卡记录的数据库内部标识，用于关联柜员机和销售点交易；不是对外银行卡号。"
+      - id: "column:atm_transactions.timestamp"
+        name: "交易时间"
+        description: "柜员机、销售点或账户流水中实际发生的交易时间；三张表可能记录同一业务事件，跨表分析前必须确认数据范围和重复记录。"
+      - id: "column:atm_transactions.transaction_type"
+        name: "柜员机交易类型"
+        description: "柜员机交易类别，用于区分余额查询与取款；余额查询不代表资金变动。"
+      - id: "column:audit_logs.id"
+        name: "审计日志内部标识"
+        description: "审计日志记录的数据库内部标识，用于唯一识别一次员工操作审计事件。"
+      - id: "column:audit_logs.action"
+        name: "操作类型"
+        description: "审计事件的操作类型，用于区分新增、删除、修改和查看。"
+      - id: "column:audit_logs.employee_id"
+        name: "员工内部标识"
+        description: "员工档案的数据库内部标识，用于关联任职、工单处理和审计操作；不是网点标识。"
+      - id: "column:audit_logs.record_id"
+        name: "记录编号"
+        description: "被操作业务记录的标识，需与表名一起解释，不能单独确定业务实体。"
+      - id: "column:audit_logs.table_name"
+        name: "数据表名"
+        description: "被操作记录所属的数据库表名，用于限定审计对象，并与记录标识组合定位记录。"
+      - id: "column:audit_logs.timestamp"
+        name: "操作时间"
+        description: "员工操作被记录的时间，用于操作追踪和审计统计。"
+      - id: "column:bill_payments.id"
+        name: "账单缴费内部标识"
+        description: "账单缴费记录的数据库内部标识；不是付款账户或收款账号。"
+      - id: "column:bill_payments.account_id"
+        name: "账户内部标识"
+        description: "账户记录的数据库内部标识，用于关联银行卡、交易和转账等记录；不是对外银行账号。"
+      - id: "column:bill_payments.amount"
+        name: "缴费金额"
+        description: "单次账单缴费金额，用于缴费汇总；不同于转账和账户交易流水金额。"
+      - id: "column:bill_payments.payee_account_number"
+        name: "收款账号"
+        description: "缴费收款方的对外账号，可能是外部账号，不等同于账户内部标识。"
+      - id: "column:bill_payments.payee_name"
+        name: "收款人名称"
+        description: "缴费收款方名称，用于按收款人查询或核对缴费记录。"
+      - id: "column:bill_payments.payment_date"
+        name: "缴费日期"
+        description: "账单实际缴费日期，用于按缴费时间筛选和统计。"
+      - id: "column:branch_addresses.id"
+        name: "网点地址内部标识"
+        description: "网点地址记录的数据库内部标识；不是网点标识。"
+      - id: "column:branch_addresses.branch_id"
+        name: "银行网点内部标识"
+        description: "银行网点的数据库内部标识，用于关联账户、员工和设备等记录；不是网点路由号码。"
+      - id: "column:branch_addresses.city"
+        name: "城市"
+        description: "地址所属城市，用于客户或网点地址筛选和分组。"
+      - id: "column:branch_addresses.country"
+        name: "国家"
+        description: "地址所属国家，用于客户或网点地址筛选和分组。"
+      - id: "column:branch_addresses.postal_code"
+        name: "邮政编码"
+        description: "地址的邮政编码，用于区域匹配和邮寄信息查询。"
+      - id: "column:branch_addresses.state"
+        name: "州或省份"
+        description: "地址所属州或省份，用于客户或网点地址筛选和分组。"
+      - id: "column:branch_addresses.street"
+        name: "街道地址"
+        description: "地址的街道及门牌信息，用于展示或匹配详细地址。"
+      - id: "column:branches.id"
+        name: "银行网点内部标识"
+        description: "银行网点的数据库内部标识，用于关联账户、员工和设备等记录；不是网点路由号码。"
+      - id: "column:branches.email"
+        name: "电子邮箱"
+        description: "客户、员工或网点的联系邮箱，用于联系方式查询和精确匹配。"
+      - id: "column:branches.name"
+        name: "网点名称"
+        description: "银行网点名称，用于按名称查找网点或分组展示。"
+      - id: "column:branches.phone"
+        name: "联系电话"
+        description: "客户、员工或网点的联系电话，用于联系方式查询和精确匹配。"
+      - id: "column:branches.routing_number"
+        name: "网点路由号码"
+        description: "网点对外路由号码，用于支付清算等识别场景；不是网点内部标识。"
+      - id: "column:cards.id"
+        name: "银行卡内部标识"
+        description: "银行卡记录的数据库内部标识，用于关联柜员机和销售点交易；不是对外银行卡号。"
+      - id: "column:cards.account_id"
+        name: "账户内部标识"
+        description: "账户记录的数据库内部标识，用于关联银行卡、交易和转账等记录；不是对外银行账号。"
+      - id: "column:cards.card_number"
+        name: "银行卡号"
+        description: "银行卡的对外卡号，可用于精确定位银行卡；与银行卡内部标识不同。"
+      - id: "column:cards.cvv"
+        name: "卡片安全码"
+        description: "银行卡安全验证码，仅用于安全验证，不参与业务查询语义建模。"
+      - id: "column:cards.expiration_date"
+        name: "卡片有效期"
+        description: "银行卡有效期截止日，用于筛选即将或已经到期的卡片。"
+      - id: "column:cards.pin_hash"
+        name: "密码哈希"
+        description: "银行卡密码哈希，仅用于安全验证，不参与业务查询语义建模。"
+      - id: "column:cards.status"
+        name: "卡片状态"
+        description: "银行卡当前状态，用于筛选和分组卡片。"
+      - id: "column:cards.type"
+        name: "卡片类型"
+        description: "银行卡业务类型，用于区分信用卡和借记卡。"
+      - id: "column:credit_lines.id"
+        name: "循环授信内部标识"
+        description: "循环授信记录的数据库内部标识；不是客户或贷款标识。"
+      - id: "column:credit_lines.balance"
+        name: "授信余额"
+        description: "循环授信的当前余额，用于授信占用分析；具体会计口径未声明。"
+      - id: "column:credit_lines.credit_limit"
+        name: "授信额度"
+        description: "循环授信获批的最高额度，用于额度查询及与授信余额对照。"
+      - id: "column:credit_lines.customer_id"
+        name: "客户档案内部标识"
+        description: "客户档案的数据库内部标识，用于关联地址、账户、贷款和投资等记录；不是证件号码。"
+      - id: "column:credit_lines.interest_rate"
+        name: "授信利率"
+        description: "循环授信适用的利率数值；单位和计息口径未声明。"
+      - id: "column:credit_lines.status"
+        name: "授信状态"
+        description: "循环授信当前状态，用于区分已开通和已关闭的授信记录。"
+      - id: "column:currency_rates.id"
+        name: "币种汇率内部标识"
+        description: "币种汇率记录的数据库内部标识，用于唯一识别一条汇率记录。"
+      - id: "column:currency_rates.base_currency"
+        name: "基准币种"
+        description: "汇率换算的基准币种代码，与目标币种共同确定汇率方向。"
+      - id: "column:currency_rates.exchange_rate"
+        name: "汇率"
+        description: "一单位基准币种可兑换的目标币种数量，用于按指定方向换算。"
+      - id: "column:currency_rates.last_updated"
+        name: "最后更新时间"
+        description: "汇率记录最后更新时间，用于判断数据新鲜度并按时间筛选。"
+      - id: "column:currency_rates.target_currency"
+        name: "目标币种"
+        description: "汇率换算的目标币种代码，与基准币种共同确定汇率方向。"
+      - id: "column:customer_support_tickets.id"
+        name: "客服工单内部标识"
+        description: "客服工单的数据库内部标识，用于关联工单消息；不是客户或员工标识。"
+      - id: "column:customer_support_tickets.created_date"
+        name: "创建时间"
+        description: "客服工单创建时间，用于按受理时间筛选和统计工单。"
+      - id: "column:customer_support_tickets.customer_id"
+        name: "客户档案内部标识"
+        description: "客户档案的数据库内部标识，用于关联地址、账户、贷款和投资等记录；不是证件号码。"
+      - id: "column:customer_support_tickets.description"
+        name: "工单描述"
+        description: "客户问题的详细描述，用于理解工单内容和文本检索。"
+      - id: "column:customer_support_tickets.employee_id"
+        name: "员工内部标识"
+        description: "员工档案的数据库内部标识，用于关联任职、工单处理和审计操作；不是网点标识。"
+      - id: "column:customer_support_tickets.status"
+        name: "工单状态"
+        description: "客服工单处理状态，用于区分已解决和已关闭的工单。"
+      - id: "column:customer_support_tickets.subject"
+        name: "工单主题"
+        description: "客服工单主题，用于概括问题并按主题检索或归类。"
+      - id: "column:customers.id"
+        name: "客户档案内部标识"
+        description: "客户档案的数据库内部标识，用于关联地址、账户、贷款和投资等记录；不是证件号码。"
+      - id: "column:customers.date_of_birth"
+        name: "出生日期"
+        description: "客户出生日期，可用于年龄计算、生日筛选和身份核对。"
+      - id: "column:customers.email"
+        name: "电子邮箱"
+        description: "客户、员工或网点的联系邮箱，用于联系方式查询和精确匹配。"
+      - id: "column:customers.first_name"
+        name: "名"
+        description: "客户或员工的名字，不含姓氏；需结合所属人员记录理解。"
+      - id: "column:customers.last_name"
+        name: "姓"
+        description: "客户或员工的姓氏，通常与名字组合使用；不具唯一性。"
+      - id: "column:customers.phone"
+        name: "联系电话"
+        description: "客户、员工或网点的联系电话，用于联系方式查询和精确匹配。"
+      - id: "column:customers.tax_identifier"
+        name: "税务识别号"
+        description: "客户税务识别号码，用于税务身份核对；不是客户内部标识。"
+      - id: "column:departments.id"
+        name: "部门内部标识"
+        description: "部门记录的数据库内部标识，用于关联员工任职关系；不是网点标识。"
+      - id: "column:departments.branch_id"
+        name: "银行网点内部标识"
+        description: "银行网点的数据库内部标识，用于关联账户、员工和设备等记录；不是网点路由号码。"
+      - id: "column:departments.name"
+        name: "部门名称"
+        description: "部门名称，用于按名称查找部门或对员工任职关系分组。"
+      - id: "column:direct_deposits.id"
+        name: "工资直存内部标识"
+        description: "工资直存安排的数据库内部标识；不是收款账户或实际流水标识。"
+      - id: "column:direct_deposits.account_id"
+        name: "账户内部标识"
+        description: "账户记录的数据库内部标识，用于关联银行卡、交易和转账等记录；不是对外银行账号。"
+      - id: "column:direct_deposits.active_status"
+        name: "生效状态"
+        description: "工资直存安排当前是否生效，用于筛选有效或已停止的安排。"
+      - id: "column:direct_deposits.amount"
+        name: "直存金额"
+        description: "工资直存每次计划存入的金额；不是账户交易流水金额。"
+      - id: "column:direct_deposits.employer_name"
+        name: "雇主名称"
+        description: "发起工资直存的雇主名称，用于按雇主查询或分组统计。"
+      - id: "column:direct_deposits.frequency"
+        name: "直存频率"
+        description: "工资直存的计划执行周期，用于区分每周、每两周或每月直存。"
+      - id: "column:employee_departments.id"
+        name: "员工任职关系内部标识"
+        description: "员工任职关系的数据库内部标识；不是员工或部门标识。"
+      - id: "column:employee_departments.department_id"
+        name: "部门内部标识"
+        description: "部门记录的数据库内部标识，用于关联员工任职关系；不是网点标识。"
+      - id: "column:employee_departments.employee_id"
+        name: "员工内部标识"
+        description: "员工档案的数据库内部标识，用于关联任职、工单处理和审计操作；不是网点标识。"
+      - id: "column:employees.id"
+        name: "员工内部标识"
+        description: "员工档案的数据库内部标识，用于关联任职、工单处理和审计操作；不是网点标识。"
+      - id: "column:employees.branch_id"
+        name: "银行网点内部标识"
+        description: "银行网点的数据库内部标识，用于关联账户、员工和设备等记录；不是网点路由号码。"
+      - id: "column:employees.email"
+        name: "电子邮箱"
+        description: "客户、员工或网点的联系邮箱，用于联系方式查询和精确匹配。"
+      - id: "column:employees.first_name"
+        name: "名"
+        description: "客户或员工的名字，不含姓氏；需结合所属人员记录理解。"
+      - id: "column:employees.hire_date"
+        name: "入职日期"
+        description: "员工入职日期，用于工龄计算和按入职时间统计员工。"
+      - id: "column:employees.last_name"
+        name: "姓"
+        description: "客户或员工的姓氏，通常与名字组合使用；不具唯一性。"
+      - id: "column:employees.phone"
+        name: "联系电话"
+        description: "客户、员工或网点的联系电话，用于联系方式查询和精确匹配。"
+      - id: "column:investment_assets.id"
+        name: "持仓资产内部标识"
+        description: "持仓资产记录的数据库内部标识；不是资产代码。"
+      - id: "column:investment_assets.asset_type"
+        name: "资产类型"
+        description: "持仓资产类别，用于区分股票、债券基金和交易型开放式指数基金。"
+      - id: "column:investment_assets.investment_id"
+        name: "投资组合内部标识"
+        description: "投资组合的数据库内部标识，用于关联持仓资产；不是客户标识。"
+      - id: "column:investment_assets.purchase_date"
+        name: "购买日期"
+        description: "持仓资产购买日期，用于按买入时间筛选或分析持仓。"
+      - id: "column:investment_assets.purchase_price"
+        name: "购买价格"
+        description: "持仓资产买入时的单价，用于成本分析；不是当前市场价格。"
+      - id: "column:investment_assets.quantity"
+        name: "持有数量"
+        description: "投资组合持有该资产的数量，用于持仓规模统计；不是金额。"
+      - id: "column:investment_assets.symbol"
+        name: "资产代码"
+        description: "持仓资产的市场代码，用于识别和查询具体资产；不是持仓记录内部标识。"
+      - id: "column:investments.id"
+        name: "投资组合内部标识"
+        description: "投资组合的数据库内部标识，用于关联持仓资产；不是客户标识。"
+      - id: "column:investments.created_date"
+        name: "建立日期"
+        description: "投资组合建立日期，用于按组合建立时间筛选和统计。"
+      - id: "column:investments.customer_id"
+        name: "客户档案内部标识"
+        description: "客户档案的数据库内部标识，用于关联地址、账户、贷款和投资等记录；不是证件号码。"
+      - id: "column:investments.portfolio_name"
+        name: "投资组合名称"
+        description: "客户投资组合名称，用于按名称查询或区分同一客户的不同组合。"
+      - id: "column:kyc_documents.id"
+        name: "身份核验证件内部标识"
+        description: "身份核验证件记录的数据库内部标识；不是证件号码。"
+      - id: "column:kyc_documents.customer_id"
+        name: "客户档案内部标识"
+        description: "客户档案的数据库内部标识，用于关联地址、账户、贷款和投资等记录；不是证件号码。"
+      - id: "column:kyc_documents.document_number"
+        name: "证件号码"
+        description: "客户提交的证件号码，用于证件核验和精确查询；不是核验证件记录内部标识。"
+      - id: "column:kyc_documents.document_type"
+        name: "证件类型"
+        description: "身份核验所用证件类别，用于区分驾驶证、护照和州身份证件。"
+      - id: "column:kyc_documents.expiry_date"
+        name: "证件到期日"
+        description: "核验所用证件的到期日，用于筛选即将或已经过期的证件。"
+      - id: "column:kyc_documents.verification_status"
+        name: "核验状态"
+        description: "客户证件的核验结果，用于筛选核验通过或核验拒绝的记录。"
+      - id: "column:loan_payments.id"
+        name: "贷款还款内部标识"
+        description: "贷款还款记录的数据库内部标识；不是贷款标识或合同号。"
+      - id: "column:loan_payments.amount"
+        name: "还款总额"
+        description: "单次贷款还款总额；不要与本次还款的本金和利息分项重复累计。"
+      - id: "column:loan_payments.interest_paid"
+        name: "已付利息"
+        description: "本次还款中利息部分的金额，用于贷款利息偿还统计。"
+      - id: "column:loan_payments.loan_id"
+        name: "贷款内部标识"
+        description: "贷款记录的数据库内部标识，用于关联还款和房产抵押；不是对外贷款合同号。"
+      - id: "column:loan_payments.payment_date"
+        name: "还款日期"
+        description: "贷款实际还款日期，用于按还款时间筛选和统计。"
+      - id: "column:loan_payments.principal_paid"
+        name: "已还本金"
+        description: "本次还款中本金部分的金额；不是贷款剩余本金。"
+      - id: "column:loans.id"
+        name: "贷款内部标识"
+        description: "贷款记录的数据库内部标识，用于关联还款和房产抵押；不是对外贷款合同号。"
+      - id: "column:loans.amount"
+        name: "贷款金额"
+        description: "贷款合同约定的贷款金额，用于贷款规模统计；不是还款总额或剩余本金。"
+      - id: "column:loans.branch_id"
+        name: "银行网点内部标识"
+        description: "银行网点的数据库内部标识，用于关联账户、员工和设备等记录；不是网点路由号码。"
+      - id: "column:loans.customer_id"
+        name: "客户档案内部标识"
+        description: "客户档案的数据库内部标识，用于关联地址、账户、贷款和投资等记录；不是证件号码。"
+      - id: "column:loans.interest_rate"
+        name: "贷款利率"
+        description: "贷款合同适用的利率数值；单位和计息口径未声明。"
+      - id: "column:loans.loan_number"
+        name: "贷款合同号"
+        description: "贷款合同的对外合同号，可用于精确定位贷款；不是贷款内部标识。"
+      - id: "column:loans.start_date"
+        name: "贷款开始日期"
+        description: "贷款开始日期，用于按起贷时间筛选和统计。"
+      - id: "column:loans.status"
+        name: "贷款状态"
+        description: "贷款当前履约状态，用于区分正常、违约和已结清贷款。"
+      - id: "column:loans.term_months"
+        name: "贷款期限月数"
+        description: "贷款合同约定的期限月数，用于期限筛选和分组统计。"
+      - id: "column:merchant_accounts.id"
+        name: "商户账户内部标识"
+        description: "商户账户记录的数据库内部标识，用于关联销售点终端；不是客户标识或银行账号。"
+      - id: "column:merchant_accounts.business_name"
+        name: "商户名称"
+        description: "商户经营名称，用于按商户名称查询或分组统计。"
+      - id: "column:merchant_accounts.customer_id"
+        name: "客户档案内部标识"
+        description: "客户档案的数据库内部标识，用于关联地址、账户、贷款和投资等记录；不是证件号码。"
+      - id: "column:merchant_accounts.merchant_category_code"
+        name: "商户类别代码"
+        description: "商户主营业务类别代码，用于按行业类别筛选和分组商户。"
+      - id: "column:merchant_accounts.status"
+        name: "商户账户状态"
+        description: "商户账户当前状态，用于筛选和分组商户账户。"
+      - id: "column:mortgages.id"
+        name: "房产抵押内部标识"
+        description: "房产抵押记录的数据库内部标识；不是贷款标识或合同号。"
+      - id: "column:mortgages.down_payment"
+        name: "首付款"
+        description: "房产抵押相关交易的首付款金额；不是贷款金额。"
+      - id: "column:mortgages.loan_id"
+        name: "贷款内部标识"
+        description: "贷款记录的数据库内部标识，用于关联还款和房产抵押；不是对外贷款合同号。"
+      - id: "column:mortgages.property_address"
+        name: "抵押房产地址"
+        description: "抵押房产的地址文本，用于按房产位置查询或匹配抵押记录。"
+      - id: "column:mortgages.property_value"
+        name: "房产价值"
+        description: "抵押房产的价值金额，用于抵押分析；具体估值口径未声明。"
+      - id: "column:overdraft_protections.id"
+        name: "透支保护内部标识"
+        description: "透支保护关系的数据库内部标识；不是受保护或补款账户标识。"
+      - id: "column:overdraft_protections.account_id"
+        name: "受保护账户标识"
+        description: "透支保护安排中被保护账户的内部标识；不是关联的补款账户。"
+      - id: "column:overdraft_protections.linked_account_id"
+        name: "透支保护关联账户标识"
+        description: "账户透支时用于补充资金的关联账户内部标识；不是被保护账户。"
+      - id: "column:overdraft_protections.protection_limit"
+        name: "保护额度"
+        description: "透支保护可提供的最高保护额度；不是账户余额。"
+      - id: "column:pos_terminals.id"
+        name: "销售点终端内部标识"
+        description: "销售点终端的数据库内部标识，用于关联销售点交易；不是终端序列号。"
+      - id: "column:pos_terminals.merchant_account_id"
+        name: "商户账户内部标识"
+        description: "商户账户记录的数据库内部标识，用于关联销售点终端；不是客户标识或银行账号。"
+      - id: "column:pos_terminals.serial_number"
+        name: "终端序列号"
+        description: "销售点终端的对外序列号，用于识别具体设备；不是终端内部标识。"
+      - id: "column:pos_terminals.status"
+        name: "终端状态"
+        description: "销售点终端当前使用状态，用于区分启用和已退役设备。"
+      - id: "column:pos_transactions.id"
+        name: "销售点交易内部标识"
+        description: "销售点交易记录的数据库内部标识；不是授权码或银行卡号。"
+      - id: "column:pos_transactions.amount"
+        name: "交易金额"
+        description: "柜员机、销售点或账户流水中实际发生的单笔交易金额；三张表可能记录同一业务事件，跨表汇总前必须确认数据范围和重复记录。"
+      - id: "column:pos_transactions.authorization_code"
+        name: "授权码"
+        description: "销售点交易的授权识别码，用于授权核对和交易查询；不是银行卡安全码。"
+      - id: "column:pos_transactions.card_id"
+        name: "银行卡内部标识"
+        description: "银行卡记录的数据库内部标识，用于关联柜员机和销售点交易；不是对外银行卡号。"
+      - id: "column:pos_transactions.terminal_id"
+        name: "销售点终端内部标识"
+        description: "销售点终端的数据库内部标识，用于关联销售点交易；不是终端序列号。"
+      - id: "column:pos_transactions.timestamp"
+        name: "交易时间"
+        description: "柜员机、销售点或账户流水中实际发生的交易时间；三张表可能记录同一业务事件，跨表分析前必须确认数据范围和重复记录。"
+      - id: "column:safe_deposit_boxes.id"
+        name: "保管箱内部标识"
+        description: "保管箱记录的数据库内部标识，用于关联保管箱租约；不是对外保管箱号。"
+      - id: "column:safe_deposit_boxes.annual_fee"
+        name: "年费"
+        description: "保管箱年度租用费用，用于费用查询和统计；不是租约实收金额。"
+      - id: "column:safe_deposit_boxes.box_number"
+        name: "保管箱号"
+        description: "网点内使用的对外保管箱号，可用于定位保管箱；不是保管箱内部标识。"
+      - id: "column:safe_deposit_boxes.branch_id"
+        name: "银行网点内部标识"
+        description: "银行网点的数据库内部标识，用于关联账户、员工和设备等记录；不是网点路由号码。"
+      - id: "column:safe_deposit_boxes.size"
+        name: "保管箱规格"
+        description: "保管箱尺寸规格，用于按大型、中型或小型筛选保管箱。"
+      - id: "column:safe_deposit_boxes.status"
+        name: "保管箱状态"
+        description: "保管箱当前租用状态，用于区分可租用和已租出的保管箱。"
+      - id: "column:safe_deposit_leases.id"
+        name: "保管箱租约内部标识"
+        description: "保管箱租约的数据库内部标识；不是保管箱或客户标识。"
+      - id: "column:safe_deposit_leases.box_id"
+        name: "保管箱内部标识"
+        description: "保管箱记录的数据库内部标识，用于关联保管箱租约；不是对外保管箱号。"
+      - id: "column:safe_deposit_leases.customer_id"
+        name: "客户档案内部标识"
+        description: "客户档案的数据库内部标识，用于关联地址、账户、贷款和投资等记录；不是证件号码。"
+      - id: "column:safe_deposit_leases.end_date"
+        name: "租赁结束日期"
+        description: "保管箱租赁结束日期，为空表示租约仍未结束。"
+      - id: "column:safe_deposit_leases.start_date"
+        name: "租赁开始日期"
+        description: "保管箱租赁开始日期，用于按起租时间筛选和计算租赁时长。"
+      - id: "column:standing_orders.id"
+        name: "定期转账指令内部标识"
+        description: "定期转账指令的数据库内部标识；不是付款、收款账户或实际转账标识。"
+      - id: "column:standing_orders.amount"
+        name: "定期指令金额"
+        description: "定期转账指令每次计划执行的金额；不是实际发生的单笔转账金额。"
+      - id: "column:standing_orders.destination_account_id"
+        name: "定期指令收款账户标识"
+        description: "定期转账指令中按计划收款的账户内部标识；不是付款账户。"
+      - id: "column:standing_orders.frequency"
+        name: "执行频率"
+        description: "定期转账指令的计划执行周期，用于区分每周或每月执行。"
+      - id: "column:standing_orders.next_run_date"
+        name: "下次执行日期"
+        description: "定期转账指令下一次计划执行日期；不是实际转账时间。"
+      - id: "column:standing_orders.source_account_id"
+        name: "定期指令付款账户标识"
+        description: "定期转账指令中按计划付款的账户内部标识；不是收款账户。"
+      - id: "column:support_messages.id"
+        name: "工单消息内部标识"
+        description: "工单消息的数据库内部标识；不是所属工单标识。"
+      - id: "column:support_messages.message"
+        name: "消息内容"
+        description: "客服工单中的消息正文，用于阅读沟通内容或文本检索。"
+      - id: "column:support_messages.sender_type"
+        name: "发送方类型"
+        description: "工单消息发送方身份，用于区分客户和客服人员发送的消息。"
+      - id: "column:support_messages.sent_date"
+        name: "发送时间"
+        description: "工单消息发送时间，用于沟通记录排序和响应时间分析。"
+      - id: "column:support_messages.ticket_id"
+        name: "客服工单内部标识"
+        description: "客服工单的数据库内部标识，用于关联工单消息；不是客户或员工标识。"
+      - id: "column:transactions.id"
+        name: "账户交易流水内部标识"
+        description: "账户交易流水的数据库内部标识；不是银行账号或其他交易表记录标识。"
+      - id: "column:transactions.account_id"
+        name: "账户内部标识"
+        description: "账户记录的数据库内部标识，用于关联银行卡、交易和转账等记录；不是对外银行账号。"
+      - id: "column:transactions.amount"
+        name: "交易金额"
+        description: "柜员机、销售点或账户流水中实际发生的单笔交易金额；三张表可能记录同一业务事件，跨表汇总前必须确认数据范围和重复记录。"
+      - id: "column:transactions.description"
+        name: "交易摘要"
+        description: "账户交易流水摘要，用于说明交易内容并按文本检索。"
+      - id: "column:transactions.timestamp"
+        name: "交易时间"
+        description: "柜员机、销售点或账户流水中实际发生的交易时间；三张表可能记录同一业务事件，跨表分析前必须确认数据范围和重复记录。"
+      - id: "column:transactions.type"
+        name: "交易类型"
+        description: "账户交易流水业务类型，用于区分存款、取款、手续费和利息。"
+      - id: "column:transfers.id"
+        name: "转账记录内部标识"
+        description: "转账记录的数据库内部标识；不是来源或目标账户标识。"
+      - id: "column:transfers.amount"
+        name: "单笔转账金额"
+        description: "一次账户间转账的金额；不同于定期指令金额和账户交易流水金额。"
+      - id: "column:transfers.description"
+        name: "转账摘要"
+        description: "转账记录摘要，用于说明转账用途或附言并按文本检索。"
+      - id: "column:transfers.destination_account_id"
+        name: "转账目标账户标识"
+        description: "转账中资金转入的账户内部标识；不是转账来源账户或对外银行账号。"
+      - id: "column:transfers.source_account_id"
+        name: "转账来源账户标识"
+        description: "转账中资金转出的账户内部标识；不是转账目标账户或对外银行账号。"
+      - id: "column:transfers.timestamp"
+        name: "转账时间"
+        description: "账户间转账发生时间，用于按转账时间筛选和统计。"
+    concepts:
+      - id: "concept:account"
+        name: "账户"
+        description: "银行账户核心信息，关联客户与网点"
+        aliases: ["银行账户"]
+      - id: "concept:customer_address"
+        name: "客户地址"
+        description: "客户地址信息，与客户一对一"
+      - id: "concept:atm_machine"
+        name: "自动柜员机"
+        description: "网点自动柜员机及现金状态"
+        aliases: ["柜员机"]
+      - id: "concept:atm_transaction"
+        name: "柜员机交易"
+        description: "通过自动柜员机发生的交易"
+      - id: "concept:audit_log"
+        name: "审计日志"
+        description: "员工对业务数据的操作审计"
+      - id: "concept:bill_payment"
+        name: "账单缴费"
+        description: "账户账单缴费记录"
+      - id: "concept:branch_address"
+        name: "网点地址"
+        description: "网点地址信息，与网点一对一"
+      - id: "concept:branch"
+        name: "银行网点"
+        description: "银行网点基础信息"
+        aliases: ["分行"]
+      - id: "concept:card"
+        name: "银行卡"
+        description: "与账户一对一关联的银行卡"
+      - id: "concept:credit_line"
+        name: "循环授信"
+        description: "客户循环授信额度及利率"
+      - id: "concept:currency_rate"
+        name: "币种汇率"
+        description: "币种之间的汇率参考数据"
+      - id: "concept:support_ticket"
+        name: "客服工单"
+        description: "客户提交的客服工单"
+      - id: "concept:customer"
+        name: "客户档案"
+        description: "客户基础档案"
+        aliases: ["客户"]
+      - id: "concept:department"
+        name: "部门"
+        description: "网点内部的部门信息"
+      - id: "concept:direct_deposit"
+        name: "工资直存"
+        description: "雇主向账户进行的周期性工资直存"
+      - id: "concept:employee_department_assignment"
+        name: "员工任职关系"
+        description: "员工与部门的任职关系"
+      - id: "concept:employee"
+        name: "员工"
+        description: "银行员工及其所属网点"
+      - id: "concept:investment_asset"
+        name: "持仓资产"
+        description: "投资组合中的持仓资产"
+      - id: "concept:investment"
+        name: "投资组合"
+        description: "客户拥有的投资组合"
+      - id: "concept:kyc_document"
+        name: "身份核验证件"
+        description: "客户身份核验证件，与客户一对一"
+        aliases: ["客户核验证件"]
+      - id: "concept:loan_payment"
+        name: "贷款还款"
+        description: "贷款还款及本金利息拆分"
+      - id: "concept:loan"
+        name: "贷款"
+        description: "客户贷款合同及期限利率"
+        aliases: ["借款"]
+      - id: "concept:merchant_account"
+        name: "商户账户"
+        description: "客户名下的商户账户"
+      - id: "concept:mortgage"
+        name: "房产抵押"
+        description: "与贷款一对一关联的房产抵押信息"
+      - id: "concept:overdraft_protection"
+        name: "透支保护"
+        description: "账户透支保护及关联账户"
+      - id: "concept:pos_terminal"
+        name: "销售点终端"
+        description: "商户账户名下的销售点终端"
+        aliases: ["销售终端"]
+      - id: "concept:pos_transaction"
+        name: "销售点交易"
+        description: "通过销售点终端发生的银行卡交易"
+      - id: "concept:safe_deposit_box"
+        name: "保管箱"
+        description: "网点保管箱及租用状态"
+      - id: "concept:safe_deposit_lease"
+        name: "保管箱租约"
+        description: "客户保管箱租约"
+      - id: "concept:standing_order"
+        name: "定期转账指令"
+        description: "账户之间周期性自动转账指令"
+      - id: "concept:support_message"
+        name: "工单消息"
+        description: "客服工单内的沟通消息"
+      - id: "concept:account_transaction"
+        name: "账户交易流水"
+        description: "账户存取款、手续费和利息等交易流水"
+        aliases: ["交易流水", "账务流水"]
+      - id: "concept:transfer"
+        name: "转账记录"
+        description: "两个账户之间的转账记录"
+        aliases: ["转账"]
+      - id: "concept:transaction_record"
+        name: "交易相关记录"
+        description: "广义交易记录的分类概念，仅用于召回和分类，不直接对应物理表或汇总口径。"
+      - id: "concept:channel_transaction"
+        name: "渠道交易记录"
+        description: "柜员机和销售点渠道的交易记录分类，不直接对应物理表。"
+      - id: "concept:address"
+        name: "地址"
+        description: "客户地址与网点地址的分类概念，具体主体由子概念区分。"
+      - id: "concept:recurring_fund_arrangement"
+        name: "周期性资金安排"
+        description: "工资直存和定期转账等计划性资金安排，不代表实际交易已发生。"
+      - id: "concept:credit_arrangement"
+        name: "信贷安排"
+        description: "循环授信与贷款的分类概念，不包含还款或抵押记录。"
+      - id: "concept:transaction_device"
+        name: "交易服务设备"
+        description: "自动柜员机和销售点终端的分类概念，具体设备属性由子概念区分。"
+    properties:
+      - id: "property:account_internal_id"
+        name: "账户内部标识"
+        description: "账户记录的数据库内部标识，用于关联银行卡、交易和转账等记录；不是对外银行账号。"
+      - id: "property:customer_address_internal_id"
+        name: "客户地址内部标识"
+        description: "客户地址记录的数据库内部标识；不是客户标识或邮政编码。"
+      - id: "property:atm_machine_internal_id"
+        name: "自动柜员机内部标识"
+        description: "自动柜员机的数据库内部标识，用于关联柜员机交易；不是网点标识。"
+      - id: "property:atm_transaction_internal_id"
+        name: "柜员机交易内部标识"
+        description: "柜员机交易记录的数据库内部标识；不是银行卡号或账户流水标识。"
+      - id: "property:audit_log_internal_id"
+        name: "审计日志内部标识"
+        description: "审计日志记录的数据库内部标识，用于唯一识别一次员工操作审计事件。"
+      - id: "property:bill_payment_internal_id"
+        name: "账单缴费内部标识"
+        description: "账单缴费记录的数据库内部标识；不是付款账户或收款账号。"
+      - id: "property:branch_address_internal_id"
+        name: "网点地址内部标识"
+        description: "网点地址记录的数据库内部标识；不是网点标识。"
+      - id: "property:branch_internal_id"
+        name: "银行网点内部标识"
+        description: "银行网点的数据库内部标识，用于关联账户、员工和设备等记录；不是网点路由号码。"
+      - id: "property:card_internal_id"
+        name: "银行卡内部标识"
+        description: "银行卡记录的数据库内部标识，用于关联柜员机和销售点交易；不是对外银行卡号。"
+      - id: "property:credit_line_internal_id"
+        name: "循环授信内部标识"
+        description: "循环授信记录的数据库内部标识；不是客户或贷款标识。"
+      - id: "property:currency_rate_internal_id"
+        name: "币种汇率内部标识"
+        description: "币种汇率记录的数据库内部标识，用于唯一识别一条汇率记录。"
+      - id: "property:support_ticket_internal_id"
+        name: "客服工单内部标识"
+        description: "客服工单的数据库内部标识，用于关联工单消息；不是客户或员工标识。"
+      - id: "property:customer_internal_id"
+        name: "客户档案内部标识"
+        description: "客户档案的数据库内部标识，用于关联地址、账户、贷款和投资等记录；不是证件号码。"
+        aliases: ["客户号"]
+      - id: "property:department_internal_id"
+        name: "部门内部标识"
+        description: "部门记录的数据库内部标识，用于关联员工任职关系；不是网点标识。"
+      - id: "property:direct_deposit_internal_id"
+        name: "工资直存内部标识"
+        description: "工资直存安排的数据库内部标识；不是收款账户或实际流水标识。"
+      - id: "property:employee_department_assignment_internal_id"
+        name: "员工任职关系内部标识"
+        description: "员工任职关系的数据库内部标识；不是员工或部门标识。"
+      - id: "property:employee_internal_id"
+        name: "员工内部标识"
+        description: "员工档案的数据库内部标识，用于关联任职、工单处理和审计操作；不是网点标识。"
+      - id: "property:investment_asset_internal_id"
+        name: "持仓资产内部标识"
+        description: "持仓资产记录的数据库内部标识；不是资产代码。"
+      - id: "property:investment_internal_id"
+        name: "投资组合内部标识"
+        description: "投资组合的数据库内部标识，用于关联持仓资产；不是客户标识。"
+      - id: "property:kyc_document_internal_id"
+        name: "身份核验证件内部标识"
+        description: "身份核验证件记录的数据库内部标识；不是证件号码。"
+      - id: "property:loan_payment_internal_id"
+        name: "贷款还款内部标识"
+        description: "贷款还款记录的数据库内部标识；不是贷款标识或合同号。"
+      - id: "property:loan_internal_id"
+        name: "贷款内部标识"
+        description: "贷款记录的数据库内部标识，用于关联还款和房产抵押；不是对外贷款合同号。"
+      - id: "property:merchant_account_internal_id"
+        name: "商户账户内部标识"
+        description: "商户账户记录的数据库内部标识，用于关联销售点终端；不是客户标识或银行账号。"
+      - id: "property:mortgage_internal_id"
+        name: "房产抵押内部标识"
+        description: "房产抵押记录的数据库内部标识；不是贷款标识或合同号。"
+      - id: "property:overdraft_protection_internal_id"
+        name: "透支保护内部标识"
+        description: "透支保护关系的数据库内部标识；不是受保护或补款账户标识。"
+      - id: "property:pos_terminal_internal_id"
+        name: "销售点终端内部标识"
+        description: "销售点终端的数据库内部标识，用于关联销售点交易；不是终端序列号。"
+      - id: "property:pos_transaction_internal_id"
+        name: "销售点交易内部标识"
+        description: "销售点交易记录的数据库内部标识；不是授权码或银行卡号。"
+      - id: "property:safe_deposit_box_internal_id"
+        name: "保管箱内部标识"
+        description: "保管箱记录的数据库内部标识，用于关联保管箱租约；不是对外保管箱号。"
+      - id: "property:safe_deposit_lease_internal_id"
+        name: "保管箱租约内部标识"
+        description: "保管箱租约的数据库内部标识；不是保管箱或客户标识。"
+      - id: "property:standing_order_internal_id"
+        name: "定期转账指令内部标识"
+        description: "定期转账指令的数据库内部标识；不是付款、收款账户或实际转账标识。"
+      - id: "property:support_message_internal_id"
+        name: "工单消息内部标识"
+        description: "工单消息的数据库内部标识；不是所属工单标识。"
+      - id: "property:account_transaction_internal_id"
+        name: "账户交易流水内部标识"
+        description: "账户交易流水的数据库内部标识；不是银行账号或其他交易表记录标识。"
+      - id: "property:transfer_internal_id"
+        name: "转账记录内部标识"
+        description: "转账记录的数据库内部标识；不是来源或目标账户标识。"
+      - id: "property:city"
+        name: "城市"
+        description: "地址所属城市，用于客户或网点地址筛选和分组。"
+      - id: "property:country"
+        name: "国家"
+        description: "地址所属国家，用于客户或网点地址筛选和分组。"
+      - id: "property:postal_code"
+        name: "邮政编码"
+        description: "地址的邮政编码，用于区域匹配和邮寄信息查询。"
+      - id: "property:state"
+        name: "州或省份"
+        description: "地址所属州或省份，用于客户或网点地址筛选和分组。"
+      - id: "property:street"
+        name: "街道地址"
+        description: "地址的街道及门牌信息，用于展示或匹配详细地址。"
+      - id: "property:first_name"
+        name: "名"
+        description: "客户或员工的名字，不含姓氏；需结合所属人员记录理解。"
+        aliases: ["名字"]
+      - id: "property:last_name"
+        name: "姓"
+        description: "客户或员工的姓氏，通常与名字组合使用；不具唯一性。"
+        aliases: ["姓氏"]
+      - id: "property:email"
+        name: "电子邮箱"
+        description: "客户、员工或网点的联系邮箱，用于联系方式查询和精确匹配。"
+        aliases: ["邮箱"]
+      - id: "property:phone"
+        name: "联系电话"
+        description: "客户、员工或网点的联系电话，用于联系方式查询和精确匹配。"
+        aliases: ["电话"]
+      - id: "property:transaction_amount"
+        name: "交易金额"
+        description: "柜员机、销售点或账户流水中实际发生的单笔交易金额；三张表可能记录同一业务事件，跨表汇总前必须确认数据范围和重复记录。"
+        aliases: ["实际交易金额"]
+      - id: "property:transaction_time"
+        name: "交易时间"
+        description: "柜员机、销售点或账户流水中实际发生的交易时间；三张表可能记录同一业务事件，跨表分析前必须确认数据范围和重复记录。"
+        aliases: ["实际交易时间"]
+      - id: "property:bank_account_number"
+        name: "银行账号"
+        description: "客户办理业务时使用的对外银行账号，可按账号精确定位账户；与账户内部标识不同。"
+        aliases: ["账号", "账户号"]
+      - id: "property:accounts_balance"
+        name: "账户余额"
+        description: "账户当前账面余额，用于余额查询和汇总；不是授信余额或柜员机现金余额。"
+      - id: "property:accounts_opened_date"
+        name: "开户日期"
+        description: "账户开立日期，用于按开户时间筛选或统计新增账户。"
+      - id: "property:accounts_status"
+        name: "账户状态"
+        description: "账户当前业务状态，用于筛选和分组账户。"
+      - id: "property:accounts_type"
+        name: "账户类型"
+        description: "账户业务类型，用于区分企业、支票和储蓄账户。"
+      - id: "property:atm_machines_cash_balance"
+        name: "现金余额"
+        description: "柜员机当前现金余额，用于设备现金监控；不是客户账户余额。"
+      - id: "property:atm_machines_location_description"
+        name: "位置说明"
+        description: "柜员机安装位置的文字说明，用于查找设备或理解交易场所。"
+      - id: "property:atm_machines_status"
+        name: "柜员机状态"
+        description: "柜员机当前服务状态，用于筛选可服务或停止服务的设备。"
+      - id: "property:atm_transactions_transaction_type"
+        name: "柜员机交易类型"
+        description: "柜员机交易类别，用于区分余额查询与取款；余额查询不代表资金变动。"
+      - id: "property:audit_logs_action"
+        name: "操作类型"
+        description: "审计事件的操作类型，用于区分新增、删除、修改和查看。"
+      - id: "property:audit_logs_record_id"
+        name: "记录编号"
+        description: "被操作业务记录的标识，需与表名一起解释，不能单独确定业务实体。"
+      - id: "property:audit_logs_table_name"
+        name: "数据表名"
+        description: "被操作记录所属的数据库表名，用于限定审计对象，并与记录标识组合定位记录。"
+      - id: "property:audit_logs_timestamp"
+        name: "操作时间"
+        description: "员工操作被记录的时间，用于操作追踪和审计统计。"
+      - id: "property:bill_payments_amount"
+        name: "缴费金额"
+        description: "单次账单缴费金额，用于缴费汇总；不同于转账和账户交易流水金额。"
+      - id: "property:bill_payments_payee_account_number"
+        name: "收款账号"
+        description: "缴费收款方的对外账号，可能是外部账号，不等同于账户内部标识。"
+      - id: "property:bill_payments_payee_name"
+        name: "收款人名称"
+        description: "缴费收款方名称，用于按收款人查询或核对缴费记录。"
+      - id: "property:bill_payments_payment_date"
+        name: "缴费日期"
+        description: "账单实际缴费日期，用于按缴费时间筛选和统计。"
+      - id: "property:branches_name"
+        name: "网点名称"
+        description: "银行网点名称，用于按名称查找网点或分组展示。"
+      - id: "property:branch_routing_number"
+        name: "网点路由号码"
+        description: "网点对外路由号码，用于支付清算等识别场景；不是网点内部标识。"
+        aliases: ["路由号码"]
+      - id: "property:bank_card_number"
+        name: "银行卡号"
+        description: "银行卡的对外卡号，可用于精确定位银行卡；与银行卡内部标识不同。"
+        aliases: ["卡号"]
+      - id: "property:cards_expiration_date"
+        name: "卡片有效期"
+        description: "银行卡有效期截止日，用于筛选即将或已经到期的卡片。"
+      - id: "property:cards_status"
+        name: "卡片状态"
+        description: "银行卡当前状态，用于筛选和分组卡片。"
+      - id: "property:cards_type"
+        name: "卡片类型"
+        description: "银行卡业务类型，用于区分信用卡和借记卡。"
+      - id: "property:credit_lines_balance"
+        name: "授信余额"
+        description: "循环授信的当前余额，用于授信占用分析；具体会计口径未声明。"
+      - id: "property:credit_lines_credit_limit"
+        name: "授信额度"
+        description: "循环授信获批的最高额度，用于额度查询及与授信余额对照。"
+      - id: "property:credit_lines_interest_rate"
+        name: "授信利率"
+        description: "循环授信适用的利率数值；单位和计息口径未声明。"
+      - id: "property:credit_lines_status"
+        name: "授信状态"
+        description: "循环授信当前状态，用于区分已开通和已关闭的授信记录。"
+      - id: "property:currency_rates_base_currency"
+        name: "基准币种"
+        description: "汇率换算的基准币种代码，与目标币种共同确定汇率方向。"
+      - id: "property:currency_rates_exchange_rate"
+        name: "汇率"
+        description: "一单位基准币种可兑换的目标币种数量，用于按指定方向换算。"
+      - id: "property:currency_rates_last_updated"
+        name: "最后更新时间"
+        description: "汇率记录最后更新时间，用于判断数据新鲜度并按时间筛选。"
+      - id: "property:currency_rates_target_currency"
+        name: "目标币种"
+        description: "汇率换算的目标币种代码，与基准币种共同确定汇率方向。"
+      - id: "property:customer_support_tickets_created_date"
+        name: "创建时间"
+        description: "客服工单创建时间，用于按受理时间筛选和统计工单。"
+      - id: "property:customer_support_tickets_description"
+        name: "工单描述"
+        description: "客户问题的详细描述，用于理解工单内容和文本检索。"
+      - id: "property:customer_support_tickets_status"
+        name: "工单状态"
+        description: "客服工单处理状态，用于区分已解决和已关闭的工单。"
+      - id: "property:customer_support_tickets_subject"
+        name: "工单主题"
+        description: "客服工单主题，用于概括问题并按主题检索或归类。"
+      - id: "property:customers_date_of_birth"
+        name: "出生日期"
+        description: "客户出生日期，可用于年龄计算、生日筛选和身份核对。"
+        aliases: ["生日"]
+      - id: "property:customers_tax_identifier"
+        name: "税务识别号"
+        description: "客户税务识别号码，用于税务身份核对；不是客户内部标识。"
+      - id: "property:departments_name"
+        name: "部门名称"
+        description: "部门名称，用于按名称查找部门或对员工任职关系分组。"
+      - id: "property:direct_deposits_active_status"
+        name: "生效状态"
+        description: "工资直存安排当前是否生效，用于筛选有效或已停止的安排。"
+      - id: "property:direct_deposits_amount"
+        name: "直存金额"
+        description: "工资直存每次计划存入的金额；不是账户交易流水金额。"
+      - id: "property:direct_deposits_employer_name"
+        name: "雇主名称"
+        description: "发起工资直存的雇主名称，用于按雇主查询或分组统计。"
+      - id: "property:direct_deposits_frequency"
+        name: "直存频率"
+        description: "工资直存的计划执行周期，用于区分每周、每两周或每月直存。"
+      - id: "property:employees_hire_date"
+        name: "入职日期"
+        description: "员工入职日期，用于工龄计算和按入职时间统计员工。"
+      - id: "property:investment_assets_asset_type"
+        name: "资产类型"
+        description: "持仓资产类别，用于区分股票、债券基金和交易型开放式指数基金。"
+      - id: "property:investment_assets_purchase_date"
+        name: "购买日期"
+        description: "持仓资产购买日期，用于按买入时间筛选或分析持仓。"
+      - id: "property:investment_assets_purchase_price"
+        name: "购买价格"
+        description: "持仓资产买入时的单价，用于成本分析；不是当前市场价格。"
+      - id: "property:investment_assets_quantity"
+        name: "持有数量"
+        description: "投资组合持有该资产的数量，用于持仓规模统计；不是金额。"
+      - id: "property:investment_assets_symbol"
+        name: "资产代码"
+        description: "持仓资产的市场代码，用于识别和查询具体资产；不是持仓记录内部标识。"
+      - id: "property:investments_created_date"
+        name: "建立日期"
+        description: "投资组合建立日期，用于按组合建立时间筛选和统计。"
+      - id: "property:investments_portfolio_name"
+        name: "投资组合名称"
+        description: "客户投资组合名称，用于按名称查询或区分同一客户的不同组合。"
+      - id: "property:kyc_identity_document_number"
+        name: "证件号码"
+        description: "客户提交的证件号码，用于证件核验和精确查询；不是核验证件记录内部标识。"
+        aliases: ["证件编号"]
+      - id: "property:kyc_documents_document_type"
+        name: "证件类型"
+        description: "身份核验所用证件类别，用于区分驾驶证、护照和州身份证件。"
+      - id: "property:kyc_documents_expiry_date"
+        name: "证件到期日"
+        description: "核验所用证件的到期日，用于筛选即将或已经过期的证件。"
+      - id: "property:kyc_documents_verification_status"
+        name: "核验状态"
+        description: "客户证件的核验结果，用于筛选核验通过或核验拒绝的记录。"
+      - id: "property:loan_payments_amount"
+        name: "还款总额"
+        description: "单次贷款还款总额；不要与本次还款的本金和利息分项重复累计。"
+      - id: "property:loan_payments_interest_paid"
+        name: "已付利息"
+        description: "本次还款中利息部分的金额，用于贷款利息偿还统计。"
+      - id: "property:loan_payments_payment_date"
+        name: "还款日期"
+        description: "贷款实际还款日期，用于按还款时间筛选和统计。"
+      - id: "property:loan_payments_principal_paid"
+        name: "已还本金"
+        description: "本次还款中本金部分的金额；不是贷款剩余本金。"
+      - id: "property:loans_amount"
+        name: "贷款金额"
+        description: "贷款合同约定的贷款金额，用于贷款规模统计；不是还款总额或剩余本金。"
+        aliases: ["借款金额"]
+      - id: "property:loans_interest_rate"
+        name: "贷款利率"
+        description: "贷款合同适用的利率数值；单位和计息口径未声明。"
+        aliases: ["借款利率"]
+      - id: "property:loan_contract_number"
+        name: "贷款合同号"
+        description: "贷款合同的对外合同号，可用于精确定位贷款；不是贷款内部标识。"
+        aliases: ["贷款号", "贷款编号"]
+      - id: "property:loans_start_date"
+        name: "贷款开始日期"
+        description: "贷款开始日期，用于按起贷时间筛选和统计。"
+      - id: "property:loans_status"
+        name: "贷款状态"
+        description: "贷款当前履约状态，用于区分正常、违约和已结清贷款。"
+      - id: "property:loans_term_months"
+        name: "贷款期限月数"
+        description: "贷款合同约定的期限月数，用于期限筛选和分组统计。"
+        unit: "月"
+      - id: "property:merchant_accounts_business_name"
+        name: "商户名称"
+        description: "商户经营名称，用于按商户名称查询或分组统计。"
+      - id: "property:merchant_accounts_merchant_category_code"
+        name: "商户类别代码"
+        description: "商户主营业务类别代码，用于按行业类别筛选和分组商户。"
+      - id: "property:merchant_accounts_status"
+        name: "商户账户状态"
+        description: "商户账户当前状态，用于筛选和分组商户账户。"
+      - id: "property:mortgages_down_payment"
+        name: "首付款"
+        description: "房产抵押相关交易的首付款金额；不是贷款金额。"
+      - id: "property:mortgages_property_address"
+        name: "抵押房产地址"
+        description: "抵押房产的地址文本，用于按房产位置查询或匹配抵押记录。"
+      - id: "property:mortgages_property_value"
+        name: "房产价值"
+        description: "抵押房产的价值金额，用于抵押分析；具体估值口径未声明。"
+      - id: "property:overdraft_protections_protection_limit"
+        name: "保护额度"
+        description: "透支保护可提供的最高保护额度；不是账户余额。"
+      - id: "property:pos_terminal_serial_number"
+        name: "终端序列号"
+        description: "销售点终端的对外序列号，用于识别具体设备；不是终端内部标识。"
+      - id: "property:pos_terminals_status"
+        name: "终端状态"
+        description: "销售点终端当前使用状态，用于区分启用和已退役设备。"
+      - id: "property:pos_transactions_authorization_code"
+        name: "授权码"
+        description: "销售点交易的授权识别码，用于授权核对和交易查询；不是银行卡安全码。"
+      - id: "property:safe_deposit_boxes_annual_fee"
+        name: "年费"
+        description: "保管箱年度租用费用，用于费用查询和统计；不是租约实收金额。"
+      - id: "property:safe_deposit_box_business_number"
+        name: "保管箱号"
+        description: "网点内使用的对外保管箱号，可用于定位保管箱；不是保管箱内部标识。"
+        aliases: ["保管箱编号"]
+      - id: "property:safe_deposit_boxes_size"
+        name: "保管箱规格"
+        description: "保管箱尺寸规格，用于按大型、中型或小型筛选保管箱。"
+      - id: "property:safe_deposit_boxes_status"
+        name: "保管箱状态"
+        description: "保管箱当前租用状态，用于区分可租用和已租出的保管箱。"
+      - id: "property:safe_deposit_leases_end_date"
+        name: "租赁结束日期"
+        description: "保管箱租赁结束日期，为空表示租约仍未结束。"
+      - id: "property:safe_deposit_leases_start_date"
+        name: "租赁开始日期"
+        description: "保管箱租赁开始日期，用于按起租时间筛选和计算租赁时长。"
+      - id: "property:standing_orders_amount"
+        name: "定期指令金额"
+        description: "定期转账指令每次计划执行的金额；不是实际发生的单笔转账金额。"
+        aliases: ["定期转账金额"]
+      - id: "property:standing_orders_frequency"
+        name: "执行频率"
+        description: "定期转账指令的计划执行周期，用于区分每周或每月执行。"
+      - id: "property:standing_orders_next_run_date"
+        name: "下次执行日期"
+        description: "定期转账指令下一次计划执行日期；不是实际转账时间。"
+      - id: "property:support_messages_message"
+        name: "消息内容"
+        description: "客服工单中的消息正文，用于阅读沟通内容或文本检索。"
+      - id: "property:support_messages_sender_type"
+        name: "发送方类型"
+        description: "工单消息发送方身份，用于区分客户和客服人员发送的消息。"
+      - id: "property:support_messages_sent_date"
+        name: "发送时间"
+        description: "工单消息发送时间，用于沟通记录排序和响应时间分析。"
+      - id: "property:transactions_description"
+        name: "交易摘要"
+        description: "账户交易流水摘要，用于说明交易内容并按文本检索。"
+      - id: "property:transactions_type"
+        name: "交易类型"
+        description: "账户交易流水业务类型，用于区分存款、取款、手续费和利息。"
+      - id: "property:transfers_amount"
+        name: "单笔转账金额"
+        description: "一次账户间转账的金额；不同于定期指令金额和账户交易流水金额。"
+        aliases: ["转账金额", "转账额"]
+      - id: "property:transfers_description"
+        name: "转账摘要"
+        description: "转账记录摘要，用于说明转账用途或附言并按文本检索。"
+      - id: "property:transfers_timestamp"
+        name: "转账时间"
+        description: "账户间转账发生时间，用于按转账时间筛选和统计。"
+      - id: "property:transfer_source_account_id"
+        name: "转账来源账户标识"
+        description: "转账中资金转出的账户内部标识；不是转账目标账户或对外银行账号。"
+        aliases: ["转账付款账户", "转账转出账户"]
+      - id: "property:transfer_destination_account_id"
+        name: "转账目标账户标识"
+        description: "转账中资金转入的账户内部标识；不是转账来源账户或对外银行账号。"
+        aliases: ["转账收款账户", "转账转入账户"]
+      - id: "property:standing_order_source_account_id"
+        name: "定期指令付款账户标识"
+        description: "定期转账指令中按计划付款的账户内部标识；不是收款账户。"
+        aliases: ["定期转账来源账户"]
+      - id: "property:standing_order_destination_account_id"
+        name: "定期指令收款账户标识"
+        description: "定期转账指令中按计划收款的账户内部标识；不是付款账户。"
+        aliases: ["定期转账目标账户"]
+      - id: "property:overdraft_protected_account_id"
+        name: "受保护账户标识"
+        description: "透支保护安排中被保护账户的内部标识；不是关联的补款账户。"
+        aliases: ["透支保护主账户"]
+      - id: "property:overdraft_linked_account_id"
+        name: "透支保护关联账户标识"
+        description: "账户透支时用于补充资金的关联账户内部标识；不是被保护账户。"
+        aliases: ["透支保护补款账户"]
+    enums:
+      - id: "enum:account_status"
+        name: "账户状态"
+        description: "账户当前业务状态；仅含已观测值，非完整业务全集。"
+        mappings:
+          "open": "正常"
+      - id: "enum:account_type"
+        name: "账户类型"
+        description: "银行账户的业务类型；仅含已观测值，非完整业务全集。"
+        mappings:
+          "business": "企业账户"
+          "checking": "支票账户"
+          "savings": "储蓄账户"
+      - id: "enum:atm_machine_status"
+        name: "柜员机状态"
+        description: "自动柜员机当前服务状态；仅含已观测值，非完整业务全集。"
+        mappings:
+          "in_service": "服务中"
+          "out_of_service": "停止服务"
+      - id: "enum:atm_transaction_type"
+        name: "柜员机交易类型"
+        description: "自动柜员机支持的交易类型；仅含已观测值，非完整业务全集。"
+        mappings:
+          "balance_inquiry": "余额查询"
+          "withdrawal": "取款"
+      - id: "enum:audit_log_action"
+        name: "审计操作类型"
+        description: "员工对业务记录执行的操作；仅含已观测值，非完整业务全集。"
+        mappings:
+          "create": "新增"
+          "delete": "删除"
+          "update": "修改"
+          "view": "查看"
+      - id: "enum:card_status"
+        name: "银行卡状态"
+        description: "银行卡当前业务状态；仅含已观测值，非完整业务全集。"
+        mappings:
+          "active": "正常"
+      - id: "enum:card_type"
+        name: "银行卡类型"
+        description: "银行卡的业务类型；仅含已观测值，非完整业务全集。"
+        mappings:
+          "credit": "信用卡"
+          "debit": "借记卡"
+      - id: "enum:credit_line_status"
+        name: "授信状态"
+        description: "循环授信记录的当前状态；仅含已观测值，非完整业务全集。"
+        mappings:
+          "closed": "已关闭"
+          "open": "已开通"
+      - id: "enum:currency"
+        name: "币种"
+        description: "汇率记录使用的币种代码，由基准币种和目标币种共享；仅含已观测值，非完整业务全集。"
+        mappings:
+          "EUR": "欧元"
+          "GBP": "英镑"
+          "TRY": "土耳其里拉"
+          "USD": "美元"
+      - id: "enum:support_ticket_status"
+        name: "客服工单状态"
+        description: "客服工单的处理状态；仅含已观测值，非完整业务全集。"
+        mappings:
+          "closed": "已关闭"
+          "resolved": "已解决"
+      - id: "enum:direct_deposit_active_status"
+        name: "工资直存生效状态"
+        description: "工资直存安排是否仍然生效；仅含已观测值，非完整业务全集。"
+        mappings:
+          "active": "生效"
+          "stopped": "已停止"
+      - id: "enum:direct_deposit_frequency"
+        name: "工资直存频率"
+        description: "工资直存安排的执行周期；仅含已观测值，非完整业务全集。"
+        mappings:
+          "biweekly": "每两周一次"
+          "monthly": "每月一次"
+          "weekly": "每周一次"
+      - id: "enum:investment_asset_type"
+        name: "投资资产类型"
+        description: "投资组合内持仓资产的类别；仅含已观测值，非完整业务全集。"
+        mappings:
+          "bond_fund": "债券基金"
+          "etf": "交易型开放式指数基金"
+          "stock": "股票"
+      - id: "enum:kyc_document_type"
+        name: "身份核验证件类型"
+        description: "客户身份核验所使用的证件类别；仅含已观测值，非完整业务全集。"
+        mappings:
+          "driver_license": "驾驶证"
+          "passport": "护照"
+          "state_id": "州身份证件"
+      - id: "enum:kyc_verification_status"
+        name: "身份核验状态"
+        description: "客户证件的核验结果；仅含已观测值，非完整业务全集。"
+        mappings:
+          "rejected": "核验拒绝"
+          "verified": "核验通过"
+      - id: "enum:loan_status"
+        name: "贷款状态"
+        description: "贷款当前的履约和结清状态；仅含已观测值，非完整业务全集。"
+        mappings:
+          "active": "正常"
+          "defaulted": "违约"
+          "paid_off": "已结清"
+      - id: "enum:merchant_category_code"
+        name: "商户类别"
+        description: "商户主营业务类别代码及中文含义；仅含已观测值，非完整业务全集。"
+        mappings:
+          "5411": "超市"
+          "5541": "加油站"
+          "5732": "电子产品商店"
+          "5812": "餐饮服务"
+          "7011": "酒店住宿"
+      - id: "enum:merchant_account_status"
+        name: "商户账户状态"
+        description: "商户账户当前业务状态；仅含已观测值，非完整业务全集。"
+        mappings:
+          "active": "正常"
+      - id: "enum:pos_terminal_status"
+        name: "销售终端状态"
+        description: "销售点终端的使用状态；仅含已观测值，非完整业务全集。"
+        mappings:
+          "active": "启用"
+          "retired": "已退役"
+      - id: "enum:safe_deposit_box_size"
+        name: "保管箱规格"
+        description: "保管箱的尺寸规格；仅含已观测值，非完整业务全集。"
+        mappings:
+          "large": "大型"
+          "medium": "中型"
+          "small": "小型"
+      - id: "enum:safe_deposit_box_status"
+        name: "保管箱状态"
+        description: "保管箱当前是否可租用；仅含已观测值，非完整业务全集。"
+        mappings:
+          "available": "可租用"
+          "leased": "已租出"
+      - id: "enum:standing_order_frequency"
+        name: "定期转账执行频率"
+        description: "定期自动转账指令的执行周期；仅含已观测值，非完整业务全集。"
+        mappings:
+          "monthly": "每月一次"
+          "weekly": "每周一次"
+      - id: "enum:support_message_sender_type"
+        name: "工单消息发送方类型"
+        description: "客服工单消息的发送方身份；仅含已观测值，非完整业务全集。"
+        mappings:
+          "agent": "客服人员"
+          "customer": "客户"
+      - id: "enum:transaction_type"
+        name: "账户交易类型"
+        description: "账户交易流水的业务类型；仅含已观测值，非完整业务全集。"
+        mappings:
+          "deposit": "存款"
+          "fee": "手续费"
+          "interest": "利息"
+          "withdrawal": "取款"
+    edges:
+      - { from: "table:accounts", to: "column:accounts.id", type: HAS_COLUMN }
+      - { from: "table:accounts", to: "column:accounts.account_number", type: HAS_COLUMN }
+      - { from: "table:accounts", to: "column:accounts.balance", type: HAS_COLUMN }
+      - { from: "table:accounts", to: "column:accounts.branch_id", type: HAS_COLUMN }
+      - { from: "table:accounts", to: "column:accounts.customer_id", type: HAS_COLUMN }
+      - { from: "table:accounts", to: "column:accounts.opened_date", type: HAS_COLUMN }
+      - { from: "table:accounts", to: "column:accounts.status", type: HAS_COLUMN }
+      - { from: "table:accounts", to: "column:accounts.type", type: HAS_COLUMN }
+      - { from: "table:addresses", to: "column:addresses.id", type: HAS_COLUMN }
+      - { from: "table:addresses", to: "column:addresses.city", type: HAS_COLUMN }
+      - { from: "table:addresses", to: "column:addresses.country", type: HAS_COLUMN }
+      - { from: "table:addresses", to: "column:addresses.customer_id", type: HAS_COLUMN }
+      - { from: "table:addresses", to: "column:addresses.postal_code", type: HAS_COLUMN }
+      - { from: "table:addresses", to: "column:addresses.state", type: HAS_COLUMN }
+      - { from: "table:addresses", to: "column:addresses.street", type: HAS_COLUMN }
+      - { from: "table:atm_machines", to: "column:atm_machines.id", type: HAS_COLUMN }
+      - { from: "table:atm_machines", to: "column:atm_machines.branch_id", type: HAS_COLUMN }
+      - { from: "table:atm_machines", to: "column:atm_machines.cash_balance", type: HAS_COLUMN }
+      - { from: "table:atm_machines", to: "column:atm_machines.location_description", type: HAS_COLUMN }
+      - { from: "table:atm_machines", to: "column:atm_machines.status", type: HAS_COLUMN }
+      - { from: "table:atm_transactions", to: "column:atm_transactions.id", type: HAS_COLUMN }
+      - { from: "table:atm_transactions", to: "column:atm_transactions.amount", type: HAS_COLUMN }
+      - { from: "table:atm_transactions", to: "column:atm_transactions.atm_id", type: HAS_COLUMN }
+      - { from: "table:atm_transactions", to: "column:atm_transactions.card_id", type: HAS_COLUMN }
+      - { from: "table:atm_transactions", to: "column:atm_transactions.timestamp", type: HAS_COLUMN }
+      - { from: "table:atm_transactions", to: "column:atm_transactions.transaction_type", type: HAS_COLUMN }
+      - { from: "table:audit_logs", to: "column:audit_logs.id", type: HAS_COLUMN }
+      - { from: "table:audit_logs", to: "column:audit_logs.action", type: HAS_COLUMN }
+      - { from: "table:audit_logs", to: "column:audit_logs.employee_id", type: HAS_COLUMN }
+      - { from: "table:audit_logs", to: "column:audit_logs.record_id", type: HAS_COLUMN }
+      - { from: "table:audit_logs", to: "column:audit_logs.table_name", type: HAS_COLUMN }
+      - { from: "table:audit_logs", to: "column:audit_logs.timestamp", type: HAS_COLUMN }
+      - { from: "table:bill_payments", to: "column:bill_payments.id", type: HAS_COLUMN }
+      - { from: "table:bill_payments", to: "column:bill_payments.account_id", type: HAS_COLUMN }
+      - { from: "table:bill_payments", to: "column:bill_payments.amount", type: HAS_COLUMN }
+      - { from: "table:bill_payments", to: "column:bill_payments.payee_account_number", type: HAS_COLUMN }
+      - { from: "table:bill_payments", to: "column:bill_payments.payee_name", type: HAS_COLUMN }
+      - { from: "table:bill_payments", to: "column:bill_payments.payment_date", type: HAS_COLUMN }
+      - { from: "table:branch_addresses", to: "column:branch_addresses.id", type: HAS_COLUMN }
+      - { from: "table:branch_addresses", to: "column:branch_addresses.branch_id", type: HAS_COLUMN }
+      - { from: "table:branch_addresses", to: "column:branch_addresses.city", type: HAS_COLUMN }
+      - { from: "table:branch_addresses", to: "column:branch_addresses.country", type: HAS_COLUMN }
+      - { from: "table:branch_addresses", to: "column:branch_addresses.postal_code", type: HAS_COLUMN }
+      - { from: "table:branch_addresses", to: "column:branch_addresses.state", type: HAS_COLUMN }
+      - { from: "table:branch_addresses", to: "column:branch_addresses.street", type: HAS_COLUMN }
+      - { from: "table:branches", to: "column:branches.id", type: HAS_COLUMN }
+      - { from: "table:branches", to: "column:branches.email", type: HAS_COLUMN }
+      - { from: "table:branches", to: "column:branches.name", type: HAS_COLUMN }
+      - { from: "table:branches", to: "column:branches.phone", type: HAS_COLUMN }
+      - { from: "table:branches", to: "column:branches.routing_number", type: HAS_COLUMN }
+      - { from: "table:cards", to: "column:cards.id", type: HAS_COLUMN }
+      - { from: "table:cards", to: "column:cards.account_id", type: HAS_COLUMN }
+      - { from: "table:cards", to: "column:cards.card_number", type: HAS_COLUMN }
+      - { from: "table:cards", to: "column:cards.cvv", type: HAS_COLUMN }
+      - { from: "table:cards", to: "column:cards.expiration_date", type: HAS_COLUMN }
+      - { from: "table:cards", to: "column:cards.pin_hash", type: HAS_COLUMN }
+      - { from: "table:cards", to: "column:cards.status", type: HAS_COLUMN }
+      - { from: "table:cards", to: "column:cards.type", type: HAS_COLUMN }
+      - { from: "table:credit_lines", to: "column:credit_lines.id", type: HAS_COLUMN }
+      - { from: "table:credit_lines", to: "column:credit_lines.balance", type: HAS_COLUMN }
+      - { from: "table:credit_lines", to: "column:credit_lines.credit_limit", type: HAS_COLUMN }
+      - { from: "table:credit_lines", to: "column:credit_lines.customer_id", type: HAS_COLUMN }
+      - { from: "table:credit_lines", to: "column:credit_lines.interest_rate", type: HAS_COLUMN }
+      - { from: "table:credit_lines", to: "column:credit_lines.status", type: HAS_COLUMN }
+      - { from: "table:currency_rates", to: "column:currency_rates.id", type: HAS_COLUMN }
+      - { from: "table:currency_rates", to: "column:currency_rates.base_currency", type: HAS_COLUMN }
+      - { from: "table:currency_rates", to: "column:currency_rates.exchange_rate", type: HAS_COLUMN }
+      - { from: "table:currency_rates", to: "column:currency_rates.last_updated", type: HAS_COLUMN }
+      - { from: "table:currency_rates", to: "column:currency_rates.target_currency", type: HAS_COLUMN }
+      - { from: "table:customer_support_tickets", to: "column:customer_support_tickets.id", type: HAS_COLUMN }
+      - { from: "table:customer_support_tickets", to: "column:customer_support_tickets.created_date", type: HAS_COLUMN }
+      - { from: "table:customer_support_tickets", to: "column:customer_support_tickets.customer_id", type: HAS_COLUMN }
+      - { from: "table:customer_support_tickets", to: "column:customer_support_tickets.description", type: HAS_COLUMN }
+      - { from: "table:customer_support_tickets", to: "column:customer_support_tickets.employee_id", type: HAS_COLUMN }
+      - { from: "table:customer_support_tickets", to: "column:customer_support_tickets.status", type: HAS_COLUMN }
+      - { from: "table:customer_support_tickets", to: "column:customer_support_tickets.subject", type: HAS_COLUMN }
+      - { from: "table:customers", to: "column:customers.id", type: HAS_COLUMN }
+      - { from: "table:customers", to: "column:customers.date_of_birth", type: HAS_COLUMN }
+      - { from: "table:customers", to: "column:customers.email", type: HAS_COLUMN }
+      - { from: "table:customers", to: "column:customers.first_name", type: HAS_COLUMN }
+      - { from: "table:customers", to: "column:customers.last_name", type: HAS_COLUMN }
+      - { from: "table:customers", to: "column:customers.phone", type: HAS_COLUMN }
+      - { from: "table:customers", to: "column:customers.tax_identifier", type: HAS_COLUMN }
+      - { from: "table:departments", to: "column:departments.id", type: HAS_COLUMN }
+      - { from: "table:departments", to: "column:departments.branch_id", type: HAS_COLUMN }
+      - { from: "table:departments", to: "column:departments.name", type: HAS_COLUMN }
+      - { from: "table:direct_deposits", to: "column:direct_deposits.id", type: HAS_COLUMN }
+      - { from: "table:direct_deposits", to: "column:direct_deposits.account_id", type: HAS_COLUMN }
+      - { from: "table:direct_deposits", to: "column:direct_deposits.active_status", type: HAS_COLUMN }
+      - { from: "table:direct_deposits", to: "column:direct_deposits.amount", type: HAS_COLUMN }
+      - { from: "table:direct_deposits", to: "column:direct_deposits.employer_name", type: HAS_COLUMN }
+      - { from: "table:direct_deposits", to: "column:direct_deposits.frequency", type: HAS_COLUMN }
+      - { from: "table:employee_departments", to: "column:employee_departments.id", type: HAS_COLUMN }
+      - { from: "table:employee_departments", to: "column:employee_departments.department_id", type: HAS_COLUMN }
+      - { from: "table:employee_departments", to: "column:employee_departments.employee_id", type: HAS_COLUMN }
+      - { from: "table:employees", to: "column:employees.id", type: HAS_COLUMN }
+      - { from: "table:employees", to: "column:employees.branch_id", type: HAS_COLUMN }
+      - { from: "table:employees", to: "column:employees.email", type: HAS_COLUMN }
+      - { from: "table:employees", to: "column:employees.first_name", type: HAS_COLUMN }
+      - { from: "table:employees", to: "column:employees.hire_date", type: HAS_COLUMN }
+      - { from: "table:employees", to: "column:employees.last_name", type: HAS_COLUMN }
+      - { from: "table:employees", to: "column:employees.phone", type: HAS_COLUMN }
+      - { from: "table:investment_assets", to: "column:investment_assets.id", type: HAS_COLUMN }
+      - { from: "table:investment_assets", to: "column:investment_assets.asset_type", type: HAS_COLUMN }
+      - { from: "table:investment_assets", to: "column:investment_assets.investment_id", type: HAS_COLUMN }
+      - { from: "table:investment_assets", to: "column:investment_assets.purchase_date", type: HAS_COLUMN }
+      - { from: "table:investment_assets", to: "column:investment_assets.purchase_price", type: HAS_COLUMN }
+      - { from: "table:investment_assets", to: "column:investment_assets.quantity", type: HAS_COLUMN }
+      - { from: "table:investment_assets", to: "column:investment_assets.symbol", type: HAS_COLUMN }
+      - { from: "table:investments", to: "column:investments.id", type: HAS_COLUMN }
+      - { from: "table:investments", to: "column:investments.created_date", type: HAS_COLUMN }
+      - { from: "table:investments", to: "column:investments.customer_id", type: HAS_COLUMN }
+      - { from: "table:investments", to: "column:investments.portfolio_name", type: HAS_COLUMN }
+      - { from: "table:kyc_documents", to: "column:kyc_documents.id", type: HAS_COLUMN }
+      - { from: "table:kyc_documents", to: "column:kyc_documents.customer_id", type: HAS_COLUMN }
+      - { from: "table:kyc_documents", to: "column:kyc_documents.document_number", type: HAS_COLUMN }
+      - { from: "table:kyc_documents", to: "column:kyc_documents.document_type", type: HAS_COLUMN }
+      - { from: "table:kyc_documents", to: "column:kyc_documents.expiry_date", type: HAS_COLUMN }
+      - { from: "table:kyc_documents", to: "column:kyc_documents.verification_status", type: HAS_COLUMN }
+      - { from: "table:loan_payments", to: "column:loan_payments.id", type: HAS_COLUMN }
+      - { from: "table:loan_payments", to: "column:loan_payments.amount", type: HAS_COLUMN }
+      - { from: "table:loan_payments", to: "column:loan_payments.interest_paid", type: HAS_COLUMN }
+      - { from: "table:loan_payments", to: "column:loan_payments.loan_id", type: HAS_COLUMN }
+      - { from: "table:loan_payments", to: "column:loan_payments.payment_date", type: HAS_COLUMN }
+      - { from: "table:loan_payments", to: "column:loan_payments.principal_paid", type: HAS_COLUMN }
+      - { from: "table:loans", to: "column:loans.id", type: HAS_COLUMN }
+      - { from: "table:loans", to: "column:loans.amount", type: HAS_COLUMN }
+      - { from: "table:loans", to: "column:loans.branch_id", type: HAS_COLUMN }
+      - { from: "table:loans", to: "column:loans.customer_id", type: HAS_COLUMN }
+      - { from: "table:loans", to: "column:loans.interest_rate", type: HAS_COLUMN }
+      - { from: "table:loans", to: "column:loans.loan_number", type: HAS_COLUMN }
+      - { from: "table:loans", to: "column:loans.start_date", type: HAS_COLUMN }
+      - { from: "table:loans", to: "column:loans.status", type: HAS_COLUMN }
+      - { from: "table:loans", to: "column:loans.term_months", type: HAS_COLUMN }
+      - { from: "table:merchant_accounts", to: "column:merchant_accounts.id", type: HAS_COLUMN }
+      - { from: "table:merchant_accounts", to: "column:merchant_accounts.business_name", type: HAS_COLUMN }
+      - { from: "table:merchant_accounts", to: "column:merchant_accounts.customer_id", type: HAS_COLUMN }
+      - { from: "table:merchant_accounts", to: "column:merchant_accounts.merchant_category_code", type: HAS_COLUMN }
+      - { from: "table:merchant_accounts", to: "column:merchant_accounts.status", type: HAS_COLUMN }
+      - { from: "table:mortgages", to: "column:mortgages.id", type: HAS_COLUMN }
+      - { from: "table:mortgages", to: "column:mortgages.down_payment", type: HAS_COLUMN }
+      - { from: "table:mortgages", to: "column:mortgages.loan_id", type: HAS_COLUMN }
+      - { from: "table:mortgages", to: "column:mortgages.property_address", type: HAS_COLUMN }
+      - { from: "table:mortgages", to: "column:mortgages.property_value", type: HAS_COLUMN }
+      - { from: "table:overdraft_protections", to: "column:overdraft_protections.id", type: HAS_COLUMN }
+      - { from: "table:overdraft_protections", to: "column:overdraft_protections.account_id", type: HAS_COLUMN }
+      - { from: "table:overdraft_protections", to: "column:overdraft_protections.linked_account_id", type: HAS_COLUMN }
+      - { from: "table:overdraft_protections", to: "column:overdraft_protections.protection_limit", type: HAS_COLUMN }
+      - { from: "table:pos_terminals", to: "column:pos_terminals.id", type: HAS_COLUMN }
+      - { from: "table:pos_terminals", to: "column:pos_terminals.merchant_account_id", type: HAS_COLUMN }
+      - { from: "table:pos_terminals", to: "column:pos_terminals.serial_number", type: HAS_COLUMN }
+      - { from: "table:pos_terminals", to: "column:pos_terminals.status", type: HAS_COLUMN }
+      - { from: "table:pos_transactions", to: "column:pos_transactions.id", type: HAS_COLUMN }
+      - { from: "table:pos_transactions", to: "column:pos_transactions.amount", type: HAS_COLUMN }
+      - { from: "table:pos_transactions", to: "column:pos_transactions.authorization_code", type: HAS_COLUMN }
+      - { from: "table:pos_transactions", to: "column:pos_transactions.card_id", type: HAS_COLUMN }
+      - { from: "table:pos_transactions", to: "column:pos_transactions.terminal_id", type: HAS_COLUMN }
+      - { from: "table:pos_transactions", to: "column:pos_transactions.timestamp", type: HAS_COLUMN }
+      - { from: "table:safe_deposit_boxes", to: "column:safe_deposit_boxes.id", type: HAS_COLUMN }
+      - { from: "table:safe_deposit_boxes", to: "column:safe_deposit_boxes.annual_fee", type: HAS_COLUMN }
+      - { from: "table:safe_deposit_boxes", to: "column:safe_deposit_boxes.box_number", type: HAS_COLUMN }
+      - { from: "table:safe_deposit_boxes", to: "column:safe_deposit_boxes.branch_id", type: HAS_COLUMN }
+      - { from: "table:safe_deposit_boxes", to: "column:safe_deposit_boxes.size", type: HAS_COLUMN }
+      - { from: "table:safe_deposit_boxes", to: "column:safe_deposit_boxes.status", type: HAS_COLUMN }
+      - { from: "table:safe_deposit_leases", to: "column:safe_deposit_leases.id", type: HAS_COLUMN }
+      - { from: "table:safe_deposit_leases", to: "column:safe_deposit_leases.box_id", type: HAS_COLUMN }
+      - { from: "table:safe_deposit_leases", to: "column:safe_deposit_leases.customer_id", type: HAS_COLUMN }
+      - { from: "table:safe_deposit_leases", to: "column:safe_deposit_leases.end_date", type: HAS_COLUMN }
+      - { from: "table:safe_deposit_leases", to: "column:safe_deposit_leases.start_date", type: HAS_COLUMN }
+      - { from: "table:standing_orders", to: "column:standing_orders.id", type: HAS_COLUMN }
+      - { from: "table:standing_orders", to: "column:standing_orders.amount", type: HAS_COLUMN }
+      - { from: "table:standing_orders", to: "column:standing_orders.destination_account_id", type: HAS_COLUMN }
+      - { from: "table:standing_orders", to: "column:standing_orders.frequency", type: HAS_COLUMN }
+      - { from: "table:standing_orders", to: "column:standing_orders.next_run_date", type: HAS_COLUMN }
+      - { from: "table:standing_orders", to: "column:standing_orders.source_account_id", type: HAS_COLUMN }
+      - { from: "table:support_messages", to: "column:support_messages.id", type: HAS_COLUMN }
+      - { from: "table:support_messages", to: "column:support_messages.message", type: HAS_COLUMN }
+      - { from: "table:support_messages", to: "column:support_messages.sender_type", type: HAS_COLUMN }
+      - { from: "table:support_messages", to: "column:support_messages.sent_date", type: HAS_COLUMN }
+      - { from: "table:support_messages", to: "column:support_messages.ticket_id", type: HAS_COLUMN }
+      - { from: "table:transactions", to: "column:transactions.id", type: HAS_COLUMN }
+      - { from: "table:transactions", to: "column:transactions.account_id", type: HAS_COLUMN }
+      - { from: "table:transactions", to: "column:transactions.amount", type: HAS_COLUMN }
+      - { from: "table:transactions", to: "column:transactions.description", type: HAS_COLUMN }
+      - { from: "table:transactions", to: "column:transactions.timestamp", type: HAS_COLUMN }
+      - { from: "table:transactions", to: "column:transactions.type", type: HAS_COLUMN }
+      - { from: "table:transfers", to: "column:transfers.id", type: HAS_COLUMN }
+      - { from: "table:transfers", to: "column:transfers.amount", type: HAS_COLUMN }
+      - { from: "table:transfers", to: "column:transfers.description", type: HAS_COLUMN }
+      - { from: "table:transfers", to: "column:transfers.destination_account_id", type: HAS_COLUMN }
+      - { from: "table:transfers", to: "column:transfers.source_account_id", type: HAS_COLUMN }
+      - { from: "table:transfers", to: "column:transfers.timestamp", type: HAS_COLUMN }
+      - { from: "column:accounts.status", to: "enum:account_status", type: USE_ENUM }
+      - { from: "column:accounts.type", to: "enum:account_type", type: USE_ENUM }
+      - { from: "column:atm_machines.status", to: "enum:atm_machine_status", type: USE_ENUM }
+      - { from: "column:atm_transactions.transaction_type", to: "enum:atm_transaction_type", type: USE_ENUM }
+      - { from: "column:audit_logs.action", to: "enum:audit_log_action", type: USE_ENUM }
+      - { from: "column:cards.status", to: "enum:card_status", type: USE_ENUM }
+      - { from: "column:cards.type", to: "enum:card_type", type: USE_ENUM }
+      - { from: "column:credit_lines.status", to: "enum:credit_line_status", type: USE_ENUM }
+      - { from: "column:currency_rates.base_currency", to: "enum:currency", type: USE_ENUM }
+      - { from: "column:currency_rates.target_currency", to: "enum:currency", type: USE_ENUM }
+      - { from: "column:customer_support_tickets.status", to: "enum:support_ticket_status", type: USE_ENUM }
+      - { from: "column:direct_deposits.active_status", to: "enum:direct_deposit_active_status", type: USE_ENUM }
+      - { from: "column:direct_deposits.frequency", to: "enum:direct_deposit_frequency", type: USE_ENUM }
+      - { from: "column:investment_assets.asset_type", to: "enum:investment_asset_type", type: USE_ENUM }
+      - { from: "column:kyc_documents.document_type", to: "enum:kyc_document_type", type: USE_ENUM }
+      - { from: "column:kyc_documents.verification_status", to: "enum:kyc_verification_status", type: USE_ENUM }
+      - { from: "column:loans.status", to: "enum:loan_status", type: USE_ENUM }
+      - { from: "column:merchant_accounts.merchant_category_code", to: "enum:merchant_category_code", type: USE_ENUM }
+      - { from: "column:merchant_accounts.status", to: "enum:merchant_account_status", type: USE_ENUM }
+      - { from: "column:pos_terminals.status", to: "enum:pos_terminal_status", type: USE_ENUM }
+      - { from: "column:safe_deposit_boxes.size", to: "enum:safe_deposit_box_size", type: USE_ENUM }
+      - { from: "column:safe_deposit_boxes.status", to: "enum:safe_deposit_box_status", type: USE_ENUM }
+      - { from: "column:standing_orders.frequency", to: "enum:standing_order_frequency", type: USE_ENUM }
+      - { from: "column:support_messages.sender_type", to: "enum:support_message_sender_type", type: USE_ENUM }
+      - { from: "column:transactions.type", to: "enum:transaction_type", type: USE_ENUM }
+      - { from: "concept:account", to: "property:account_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:account", to: "property:bank_account_number", type: HAS_PROPERTY }
+      - { from: "concept:account", to: "property:accounts_balance", type: HAS_PROPERTY }
+      - { from: "concept:account", to: "property:branch_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:account", to: "property:customer_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:account", to: "property:accounts_opened_date", type: HAS_PROPERTY }
+      - { from: "concept:account", to: "property:accounts_status", type: HAS_PROPERTY }
+      - { from: "concept:account", to: "property:accounts_type", type: HAS_PROPERTY }
+      - { from: "concept:customer_address", to: "property:customer_address_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:customer_address", to: "property:city", type: HAS_PROPERTY }
+      - { from: "concept:customer_address", to: "property:country", type: HAS_PROPERTY }
+      - { from: "concept:customer_address", to: "property:customer_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:customer_address", to: "property:postal_code", type: HAS_PROPERTY }
+      - { from: "concept:customer_address", to: "property:state", type: HAS_PROPERTY }
+      - { from: "concept:customer_address", to: "property:street", type: HAS_PROPERTY }
+      - { from: "concept:atm_machine", to: "property:atm_machine_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:atm_machine", to: "property:branch_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:atm_machine", to: "property:atm_machines_cash_balance", type: HAS_PROPERTY }
+      - { from: "concept:atm_machine", to: "property:atm_machines_location_description", type: HAS_PROPERTY }
+      - { from: "concept:atm_machine", to: "property:atm_machines_status", type: HAS_PROPERTY }
+      - { from: "concept:atm_transaction", to: "property:atm_transaction_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:atm_transaction", to: "property:transaction_amount", type: HAS_PROPERTY }
+      - { from: "concept:atm_transaction", to: "property:atm_machine_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:atm_transaction", to: "property:card_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:atm_transaction", to: "property:transaction_time", type: HAS_PROPERTY }
+      - { from: "concept:atm_transaction", to: "property:atm_transactions_transaction_type", type: HAS_PROPERTY }
+      - { from: "concept:audit_log", to: "property:audit_log_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:audit_log", to: "property:audit_logs_action", type: HAS_PROPERTY }
+      - { from: "concept:audit_log", to: "property:employee_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:audit_log", to: "property:audit_logs_record_id", type: HAS_PROPERTY }
+      - { from: "concept:audit_log", to: "property:audit_logs_table_name", type: HAS_PROPERTY }
+      - { from: "concept:audit_log", to: "property:audit_logs_timestamp", type: HAS_PROPERTY }
+      - { from: "concept:bill_payment", to: "property:bill_payment_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:bill_payment", to: "property:account_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:bill_payment", to: "property:bill_payments_amount", type: HAS_PROPERTY }
+      - { from: "concept:bill_payment", to: "property:bill_payments_payee_account_number", type: HAS_PROPERTY }
+      - { from: "concept:bill_payment", to: "property:bill_payments_payee_name", type: HAS_PROPERTY }
+      - { from: "concept:bill_payment", to: "property:bill_payments_payment_date", type: HAS_PROPERTY }
+      - { from: "concept:branch_address", to: "property:branch_address_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:branch_address", to: "property:branch_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:branch_address", to: "property:city", type: HAS_PROPERTY }
+      - { from: "concept:branch_address", to: "property:country", type: HAS_PROPERTY }
+      - { from: "concept:branch_address", to: "property:postal_code", type: HAS_PROPERTY }
+      - { from: "concept:branch_address", to: "property:state", type: HAS_PROPERTY }
+      - { from: "concept:branch_address", to: "property:street", type: HAS_PROPERTY }
+      - { from: "concept:branch", to: "property:branch_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:branch", to: "property:email", type: HAS_PROPERTY }
+      - { from: "concept:branch", to: "property:branches_name", type: HAS_PROPERTY }
+      - { from: "concept:branch", to: "property:phone", type: HAS_PROPERTY }
+      - { from: "concept:branch", to: "property:branch_routing_number", type: HAS_PROPERTY }
+      - { from: "concept:card", to: "property:card_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:card", to: "property:account_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:card", to: "property:bank_card_number", type: HAS_PROPERTY }
+      - { from: "concept:card", to: "property:cards_expiration_date", type: HAS_PROPERTY }
+      - { from: "concept:card", to: "property:cards_status", type: HAS_PROPERTY }
+      - { from: "concept:card", to: "property:cards_type", type: HAS_PROPERTY }
+      - { from: "concept:credit_line", to: "property:credit_line_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:credit_line", to: "property:credit_lines_balance", type: HAS_PROPERTY }
+      - { from: "concept:credit_line", to: "property:credit_lines_credit_limit", type: HAS_PROPERTY }
+      - { from: "concept:credit_line", to: "property:customer_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:credit_line", to: "property:credit_lines_interest_rate", type: HAS_PROPERTY }
+      - { from: "concept:credit_line", to: "property:credit_lines_status", type: HAS_PROPERTY }
+      - { from: "concept:currency_rate", to: "property:currency_rate_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:currency_rate", to: "property:currency_rates_base_currency", type: HAS_PROPERTY }
+      - { from: "concept:currency_rate", to: "property:currency_rates_exchange_rate", type: HAS_PROPERTY }
+      - { from: "concept:currency_rate", to: "property:currency_rates_last_updated", type: HAS_PROPERTY }
+      - { from: "concept:currency_rate", to: "property:currency_rates_target_currency", type: HAS_PROPERTY }
+      - { from: "concept:support_ticket", to: "property:support_ticket_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:support_ticket", to: "property:customer_support_tickets_created_date", type: HAS_PROPERTY }
+      - { from: "concept:support_ticket", to: "property:customer_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:support_ticket", to: "property:customer_support_tickets_description", type: HAS_PROPERTY }
+      - { from: "concept:support_ticket", to: "property:employee_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:support_ticket", to: "property:customer_support_tickets_status", type: HAS_PROPERTY }
+      - { from: "concept:support_ticket", to: "property:customer_support_tickets_subject", type: HAS_PROPERTY }
+      - { from: "concept:customer", to: "property:customer_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:customer", to: "property:customers_date_of_birth", type: HAS_PROPERTY }
+      - { from: "concept:customer", to: "property:email", type: HAS_PROPERTY }
+      - { from: "concept:customer", to: "property:first_name", type: HAS_PROPERTY }
+      - { from: "concept:customer", to: "property:last_name", type: HAS_PROPERTY }
+      - { from: "concept:customer", to: "property:phone", type: HAS_PROPERTY }
+      - { from: "concept:customer", to: "property:customers_tax_identifier", type: HAS_PROPERTY }
+      - { from: "concept:department", to: "property:department_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:department", to: "property:branch_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:department", to: "property:departments_name", type: HAS_PROPERTY }
+      - { from: "concept:direct_deposit", to: "property:direct_deposit_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:direct_deposit", to: "property:account_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:direct_deposit", to: "property:direct_deposits_active_status", type: HAS_PROPERTY }
+      - { from: "concept:direct_deposit", to: "property:direct_deposits_amount", type: HAS_PROPERTY }
+      - { from: "concept:direct_deposit", to: "property:direct_deposits_employer_name", type: HAS_PROPERTY }
+      - { from: "concept:direct_deposit", to: "property:direct_deposits_frequency", type: HAS_PROPERTY }
+      - { from: "concept:employee_department_assignment", to: "property:employee_department_assignment_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:employee_department_assignment", to: "property:department_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:employee_department_assignment", to: "property:employee_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:employee", to: "property:employee_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:employee", to: "property:branch_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:employee", to: "property:email", type: HAS_PROPERTY }
+      - { from: "concept:employee", to: "property:first_name", type: HAS_PROPERTY }
+      - { from: "concept:employee", to: "property:employees_hire_date", type: HAS_PROPERTY }
+      - { from: "concept:employee", to: "property:last_name", type: HAS_PROPERTY }
+      - { from: "concept:employee", to: "property:phone", type: HAS_PROPERTY }
+      - { from: "concept:investment_asset", to: "property:investment_asset_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:investment_asset", to: "property:investment_assets_asset_type", type: HAS_PROPERTY }
+      - { from: "concept:investment_asset", to: "property:investment_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:investment_asset", to: "property:investment_assets_purchase_date", type: HAS_PROPERTY }
+      - { from: "concept:investment_asset", to: "property:investment_assets_purchase_price", type: HAS_PROPERTY }
+      - { from: "concept:investment_asset", to: "property:investment_assets_quantity", type: HAS_PROPERTY }
+      - { from: "concept:investment_asset", to: "property:investment_assets_symbol", type: HAS_PROPERTY }
+      - { from: "concept:investment", to: "property:investment_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:investment", to: "property:investments_created_date", type: HAS_PROPERTY }
+      - { from: "concept:investment", to: "property:customer_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:investment", to: "property:investments_portfolio_name", type: HAS_PROPERTY }
+      - { from: "concept:kyc_document", to: "property:kyc_document_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:kyc_document", to: "property:customer_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:kyc_document", to: "property:kyc_identity_document_number", type: HAS_PROPERTY }
+      - { from: "concept:kyc_document", to: "property:kyc_documents_document_type", type: HAS_PROPERTY }
+      - { from: "concept:kyc_document", to: "property:kyc_documents_expiry_date", type: HAS_PROPERTY }
+      - { from: "concept:kyc_document", to: "property:kyc_documents_verification_status", type: HAS_PROPERTY }
+      - { from: "concept:loan_payment", to: "property:loan_payment_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:loan_payment", to: "property:loan_payments_amount", type: HAS_PROPERTY }
+      - { from: "concept:loan_payment", to: "property:loan_payments_interest_paid", type: HAS_PROPERTY }
+      - { from: "concept:loan_payment", to: "property:loan_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:loan_payment", to: "property:loan_payments_payment_date", type: HAS_PROPERTY }
+      - { from: "concept:loan_payment", to: "property:loan_payments_principal_paid", type: HAS_PROPERTY }
+      - { from: "concept:loan", to: "property:loan_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:loan", to: "property:loans_amount", type: HAS_PROPERTY }
+      - { from: "concept:loan", to: "property:branch_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:loan", to: "property:customer_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:loan", to: "property:loans_interest_rate", type: HAS_PROPERTY }
+      - { from: "concept:loan", to: "property:loan_contract_number", type: HAS_PROPERTY }
+      - { from: "concept:loan", to: "property:loans_start_date", type: HAS_PROPERTY }
+      - { from: "concept:loan", to: "property:loans_status", type: HAS_PROPERTY }
+      - { from: "concept:loan", to: "property:loans_term_months", type: HAS_PROPERTY }
+      - { from: "concept:merchant_account", to: "property:merchant_account_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:merchant_account", to: "property:merchant_accounts_business_name", type: HAS_PROPERTY }
+      - { from: "concept:merchant_account", to: "property:customer_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:merchant_account", to: "property:merchant_accounts_merchant_category_code", type: HAS_PROPERTY }
+      - { from: "concept:merchant_account", to: "property:merchant_accounts_status", type: HAS_PROPERTY }
+      - { from: "concept:mortgage", to: "property:mortgage_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:mortgage", to: "property:mortgages_down_payment", type: HAS_PROPERTY }
+      - { from: "concept:mortgage", to: "property:loan_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:mortgage", to: "property:mortgages_property_address", type: HAS_PROPERTY }
+      - { from: "concept:mortgage", to: "property:mortgages_property_value", type: HAS_PROPERTY }
+      - { from: "concept:overdraft_protection", to: "property:overdraft_protection_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:overdraft_protection", to: "property:account_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:overdraft_protection", to: "property:overdraft_protected_account_id", type: HAS_PROPERTY }
+      - { from: "concept:overdraft_protection", to: "property:overdraft_linked_account_id", type: HAS_PROPERTY }
+      - { from: "concept:overdraft_protection", to: "property:overdraft_protections_protection_limit", type: HAS_PROPERTY }
+      - { from: "concept:pos_terminal", to: "property:pos_terminal_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:pos_terminal", to: "property:merchant_account_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:pos_terminal", to: "property:pos_terminal_serial_number", type: HAS_PROPERTY }
+      - { from: "concept:pos_terminal", to: "property:pos_terminals_status", type: HAS_PROPERTY }
+      - { from: "concept:pos_transaction", to: "property:pos_transaction_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:pos_transaction", to: "property:transaction_amount", type: HAS_PROPERTY }
+      - { from: "concept:pos_transaction", to: "property:pos_transactions_authorization_code", type: HAS_PROPERTY }
+      - { from: "concept:pos_transaction", to: "property:card_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:pos_transaction", to: "property:pos_terminal_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:pos_transaction", to: "property:transaction_time", type: HAS_PROPERTY }
+      - { from: "concept:safe_deposit_box", to: "property:safe_deposit_box_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:safe_deposit_box", to: "property:safe_deposit_boxes_annual_fee", type: HAS_PROPERTY }
+      - { from: "concept:safe_deposit_box", to: "property:safe_deposit_box_business_number", type: HAS_PROPERTY }
+      - { from: "concept:safe_deposit_box", to: "property:branch_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:safe_deposit_box", to: "property:safe_deposit_boxes_size", type: HAS_PROPERTY }
+      - { from: "concept:safe_deposit_box", to: "property:safe_deposit_boxes_status", type: HAS_PROPERTY }
+      - { from: "concept:safe_deposit_lease", to: "property:safe_deposit_lease_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:safe_deposit_lease", to: "property:safe_deposit_box_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:safe_deposit_lease", to: "property:customer_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:safe_deposit_lease", to: "property:safe_deposit_leases_end_date", type: HAS_PROPERTY }
+      - { from: "concept:safe_deposit_lease", to: "property:safe_deposit_leases_start_date", type: HAS_PROPERTY }
+      - { from: "concept:standing_order", to: "property:standing_order_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:standing_order", to: "property:standing_orders_amount", type: HAS_PROPERTY }
+      - { from: "concept:standing_order", to: "property:account_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:standing_order", to: "property:standing_order_destination_account_id", type: HAS_PROPERTY }
+      - { from: "concept:standing_order", to: "property:standing_orders_frequency", type: HAS_PROPERTY }
+      - { from: "concept:standing_order", to: "property:standing_orders_next_run_date", type: HAS_PROPERTY }
+      - { from: "concept:standing_order", to: "property:standing_order_source_account_id", type: HAS_PROPERTY }
+      - { from: "concept:support_message", to: "property:support_message_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:support_message", to: "property:support_messages_message", type: HAS_PROPERTY }
+      - { from: "concept:support_message", to: "property:support_messages_sender_type", type: HAS_PROPERTY }
+      - { from: "concept:support_message", to: "property:support_messages_sent_date", type: HAS_PROPERTY }
+      - { from: "concept:support_message", to: "property:support_ticket_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:account_transaction", to: "property:account_transaction_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:account_transaction", to: "property:account_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:account_transaction", to: "property:transaction_amount", type: HAS_PROPERTY }
+      - { from: "concept:account_transaction", to: "property:transactions_description", type: HAS_PROPERTY }
+      - { from: "concept:account_transaction", to: "property:transaction_time", type: HAS_PROPERTY }
+      - { from: "concept:account_transaction", to: "property:transactions_type", type: HAS_PROPERTY }
+      - { from: "concept:transfer", to: "property:transfer_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:transfer", to: "property:transfers_amount", type: HAS_PROPERTY }
+      - { from: "concept:transfer", to: "property:transfers_description", type: HAS_PROPERTY }
+      - { from: "concept:transfer", to: "property:account_internal_id", type: HAS_PROPERTY }
+      - { from: "concept:transfer", to: "property:transfer_destination_account_id", type: HAS_PROPERTY }
+      - { from: "concept:transfer", to: "property:transfer_source_account_id", type: HAS_PROPERTY }
+      - { from: "concept:transfer", to: "property:transfers_timestamp", type: HAS_PROPERTY }
+      - { from: "table:accounts", to: "concept:account", type: REALIZES }
+      - { from: "table:addresses", to: "concept:customer_address", type: REALIZES }
+      - { from: "table:atm_machines", to: "concept:atm_machine", type: REALIZES }
+      - { from: "table:atm_transactions", to: "concept:atm_transaction", type: REALIZES }
+      - { from: "table:audit_logs", to: "concept:audit_log", type: REALIZES }
+      - { from: "table:bill_payments", to: "concept:bill_payment", type: REALIZES }
+      - { from: "table:branch_addresses", to: "concept:branch_address", type: REALIZES }
+      - { from: "table:branches", to: "concept:branch", type: REALIZES }
+      - { from: "table:cards", to: "concept:card", type: REALIZES }
+      - { from: "table:credit_lines", to: "concept:credit_line", type: REALIZES }
+      - { from: "table:currency_rates", to: "concept:currency_rate", type: REALIZES }
+      - { from: "table:customer_support_tickets", to: "concept:support_ticket", type: REALIZES }
+      - { from: "table:customers", to: "concept:customer", type: REALIZES }
+      - { from: "table:departments", to: "concept:department", type: REALIZES }
+      - { from: "table:direct_deposits", to: "concept:direct_deposit", type: REALIZES }
+      - { from: "table:employee_departments", to: "concept:employee_department_assignment", type: REALIZES }
+      - { from: "table:employees", to: "concept:employee", type: REALIZES }
+      - { from: "table:investment_assets", to: "concept:investment_asset", type: REALIZES }
+      - { from: "table:investments", to: "concept:investment", type: REALIZES }
+      - { from: "table:kyc_documents", to: "concept:kyc_document", type: REALIZES }
+      - { from: "table:loan_payments", to: "concept:loan_payment", type: REALIZES }
+      - { from: "table:loans", to: "concept:loan", type: REALIZES }
+      - { from: "table:merchant_accounts", to: "concept:merchant_account", type: REALIZES }
+      - { from: "table:mortgages", to: "concept:mortgage", type: REALIZES }
+      - { from: "table:overdraft_protections", to: "concept:overdraft_protection", type: REALIZES }
+      - { from: "table:pos_terminals", to: "concept:pos_terminal", type: REALIZES }
+      - { from: "table:pos_transactions", to: "concept:pos_transaction", type: REALIZES }
+      - { from: "table:safe_deposit_boxes", to: "concept:safe_deposit_box", type: REALIZES }
+      - { from: "table:safe_deposit_leases", to: "concept:safe_deposit_lease", type: REALIZES }
+      - { from: "table:standing_orders", to: "concept:standing_order", type: REALIZES }
+      - { from: "table:support_messages", to: "concept:support_message", type: REALIZES }
+      - { from: "table:transactions", to: "concept:account_transaction", type: REALIZES }
+      - { from: "table:transfers", to: "concept:transfer", type: REALIZES }
+      - { from: "concept:account_transaction", to: "concept:transaction_record", type: IS_A }
+      - { from: "concept:transfer", to: "concept:transaction_record", type: IS_A }
+      - { from: "concept:bill_payment", to: "concept:transaction_record", type: IS_A }
+      - { from: "concept:loan_payment", to: "concept:transaction_record", type: IS_A }
+      - { from: "concept:channel_transaction", to: "concept:transaction_record", type: IS_A }
+      - { from: "concept:atm_transaction", to: "concept:channel_transaction", type: IS_A }
+      - { from: "concept:pos_transaction", to: "concept:channel_transaction", type: IS_A }
+      - { from: "concept:customer_address", to: "concept:address", type: IS_A }
+      - { from: "concept:branch_address", to: "concept:address", type: IS_A }
+      - { from: "concept:direct_deposit", to: "concept:recurring_fund_arrangement", type: IS_A }
+      - { from: "concept:standing_order", to: "concept:recurring_fund_arrangement", type: IS_A }
+      - { from: "concept:credit_line", to: "concept:credit_arrangement", type: IS_A }
+      - { from: "concept:loan", to: "concept:credit_arrangement", type: IS_A }
+      - { from: "concept:atm_machine", to: "concept:transaction_device", type: IS_A }
+      - { from: "concept:pos_terminal", to: "concept:transaction_device", type: IS_A }
+      - { from: "column:accounts.id", to: "property:account_internal_id", type: MAPS_TO }
+      - { from: "column:accounts.account_number", to: "property:bank_account_number", type: MAPS_TO }
+      - { from: "column:accounts.balance", to: "property:accounts_balance", type: MAPS_TO }
+      - { from: "column:accounts.branch_id", to: "property:branch_internal_id", type: MAPS_TO }
+      - { from: "column:accounts.customer_id", to: "property:customer_internal_id", type: MAPS_TO }
+      - { from: "column:accounts.opened_date", to: "property:accounts_opened_date", type: MAPS_TO }
+      - { from: "column:accounts.status", to: "property:accounts_status", type: MAPS_TO }
+      - { from: "column:accounts.type", to: "property:accounts_type", type: MAPS_TO }
+      - { from: "column:addresses.id", to: "property:customer_address_internal_id", type: MAPS_TO }
+      - { from: "column:addresses.city", to: "property:city", type: MAPS_TO }
+      - { from: "column:addresses.country", to: "property:country", type: MAPS_TO }
+      - { from: "column:addresses.customer_id", to: "property:customer_internal_id", type: MAPS_TO }
+      - { from: "column:addresses.postal_code", to: "property:postal_code", type: MAPS_TO }
+      - { from: "column:addresses.state", to: "property:state", type: MAPS_TO }
+      - { from: "column:addresses.street", to: "property:street", type: MAPS_TO }
+      - { from: "column:atm_machines.id", to: "property:atm_machine_internal_id", type: MAPS_TO }
+      - { from: "column:atm_machines.branch_id", to: "property:branch_internal_id", type: MAPS_TO }
+      - { from: "column:atm_machines.cash_balance", to: "property:atm_machines_cash_balance", type: MAPS_TO }
+      - { from: "column:atm_machines.location_description", to: "property:atm_machines_location_description", type: MAPS_TO }
+      - { from: "column:atm_machines.status", to: "property:atm_machines_status", type: MAPS_TO }
+      - { from: "column:atm_transactions.id", to: "property:atm_transaction_internal_id", type: MAPS_TO }
+      - { from: "column:atm_transactions.amount", to: "property:transaction_amount", type: MAPS_TO }
+      - { from: "column:atm_transactions.atm_id", to: "property:atm_machine_internal_id", type: MAPS_TO }
+      - { from: "column:atm_transactions.card_id", to: "property:card_internal_id", type: MAPS_TO }
+      - { from: "column:atm_transactions.timestamp", to: "property:transaction_time", type: MAPS_TO }
+      - { from: "column:atm_transactions.transaction_type", to: "property:atm_transactions_transaction_type", type: MAPS_TO }
+      - { from: "column:audit_logs.id", to: "property:audit_log_internal_id", type: MAPS_TO }
+      - { from: "column:audit_logs.action", to: "property:audit_logs_action", type: MAPS_TO }
+      - { from: "column:audit_logs.employee_id", to: "property:employee_internal_id", type: MAPS_TO }
+      - { from: "column:audit_logs.record_id", to: "property:audit_logs_record_id", type: MAPS_TO }
+      - { from: "column:audit_logs.table_name", to: "property:audit_logs_table_name", type: MAPS_TO }
+      - { from: "column:audit_logs.timestamp", to: "property:audit_logs_timestamp", type: MAPS_TO }
+      - { from: "column:bill_payments.id", to: "property:bill_payment_internal_id", type: MAPS_TO }
+      - { from: "column:bill_payments.account_id", to: "property:account_internal_id", type: MAPS_TO }
+      - { from: "column:bill_payments.amount", to: "property:bill_payments_amount", type: MAPS_TO }
+      - { from: "column:bill_payments.payee_account_number", to: "property:bill_payments_payee_account_number", type: MAPS_TO }
+      - { from: "column:bill_payments.payee_name", to: "property:bill_payments_payee_name", type: MAPS_TO }
+      - { from: "column:bill_payments.payment_date", to: "property:bill_payments_payment_date", type: MAPS_TO }
+      - { from: "column:branch_addresses.id", to: "property:branch_address_internal_id", type: MAPS_TO }
+      - { from: "column:branch_addresses.branch_id", to: "property:branch_internal_id", type: MAPS_TO }
+      - { from: "column:branch_addresses.city", to: "property:city", type: MAPS_TO }
+      - { from: "column:branch_addresses.country", to: "property:country", type: MAPS_TO }
+      - { from: "column:branch_addresses.postal_code", to: "property:postal_code", type: MAPS_TO }
+      - { from: "column:branch_addresses.state", to: "property:state", type: MAPS_TO }
+      - { from: "column:branch_addresses.street", to: "property:street", type: MAPS_TO }
+      - { from: "column:branches.id", to: "property:branch_internal_id", type: MAPS_TO }
+      - { from: "column:branches.email", to: "property:email", type: MAPS_TO }
+      - { from: "column:branches.name", to: "property:branches_name", type: MAPS_TO }
+      - { from: "column:branches.phone", to: "property:phone", type: MAPS_TO }
+      - { from: "column:branches.routing_number", to: "property:branch_routing_number", type: MAPS_TO }
+      - { from: "column:cards.id", to: "property:card_internal_id", type: MAPS_TO }
+      - { from: "column:cards.account_id", to: "property:account_internal_id", type: MAPS_TO }
+      - { from: "column:cards.card_number", to: "property:bank_card_number", type: MAPS_TO }
+      - { from: "column:cards.expiration_date", to: "property:cards_expiration_date", type: MAPS_TO }
+      - { from: "column:cards.status", to: "property:cards_status", type: MAPS_TO }
+      - { from: "column:cards.type", to: "property:cards_type", type: MAPS_TO }
+      - { from: "column:credit_lines.id", to: "property:credit_line_internal_id", type: MAPS_TO }
+      - { from: "column:credit_lines.balance", to: "property:credit_lines_balance", type: MAPS_TO }
+      - { from: "column:credit_lines.credit_limit", to: "property:credit_lines_credit_limit", type: MAPS_TO }
+      - { from: "column:credit_lines.customer_id", to: "property:customer_internal_id", type: MAPS_TO }
+      - { from: "column:credit_lines.interest_rate", to: "property:credit_lines_interest_rate", type: MAPS_TO }
+      - { from: "column:credit_lines.status", to: "property:credit_lines_status", type: MAPS_TO }
+      - { from: "column:currency_rates.id", to: "property:currency_rate_internal_id", type: MAPS_TO }
+      - { from: "column:currency_rates.base_currency", to: "property:currency_rates_base_currency", type: MAPS_TO }
+      - { from: "column:currency_rates.exchange_rate", to: "property:currency_rates_exchange_rate", type: MAPS_TO }
+      - { from: "column:currency_rates.last_updated", to: "property:currency_rates_last_updated", type: MAPS_TO }
+      - { from: "column:currency_rates.target_currency", to: "property:currency_rates_target_currency", type: MAPS_TO }
+      - { from: "column:customer_support_tickets.id", to: "property:support_ticket_internal_id", type: MAPS_TO }
+      - { from: "column:customer_support_tickets.created_date", to: "property:customer_support_tickets_created_date", type: MAPS_TO }
+      - { from: "column:customer_support_tickets.customer_id", to: "property:customer_internal_id", type: MAPS_TO }
+      - { from: "column:customer_support_tickets.description", to: "property:customer_support_tickets_description", type: MAPS_TO }
+      - { from: "column:customer_support_tickets.employee_id", to: "property:employee_internal_id", type: MAPS_TO }
+      - { from: "column:customer_support_tickets.status", to: "property:customer_support_tickets_status", type: MAPS_TO }
+      - { from: "column:customer_support_tickets.subject", to: "property:customer_support_tickets_subject", type: MAPS_TO }
+      - { from: "column:customers.id", to: "property:customer_internal_id", type: MAPS_TO }
+      - { from: "column:customers.date_of_birth", to: "property:customers_date_of_birth", type: MAPS_TO }
+      - { from: "column:customers.email", to: "property:email", type: MAPS_TO }
+      - { from: "column:customers.first_name", to: "property:first_name", type: MAPS_TO }
+      - { from: "column:customers.last_name", to: "property:last_name", type: MAPS_TO }
+      - { from: "column:customers.phone", to: "property:phone", type: MAPS_TO }
+      - { from: "column:customers.tax_identifier", to: "property:customers_tax_identifier", type: MAPS_TO }
+      - { from: "column:departments.id", to: "property:department_internal_id", type: MAPS_TO }
+      - { from: "column:departments.branch_id", to: "property:branch_internal_id", type: MAPS_TO }
+      - { from: "column:departments.name", to: "property:departments_name", type: MAPS_TO }
+      - { from: "column:direct_deposits.id", to: "property:direct_deposit_internal_id", type: MAPS_TO }
+      - { from: "column:direct_deposits.account_id", to: "property:account_internal_id", type: MAPS_TO }
+      - { from: "column:direct_deposits.active_status", to: "property:direct_deposits_active_status", type: MAPS_TO }
+      - { from: "column:direct_deposits.amount", to: "property:direct_deposits_amount", type: MAPS_TO }
+      - { from: "column:direct_deposits.employer_name", to: "property:direct_deposits_employer_name", type: MAPS_TO }
+      - { from: "column:direct_deposits.frequency", to: "property:direct_deposits_frequency", type: MAPS_TO }
+      - { from: "column:employee_departments.id", to: "property:employee_department_assignment_internal_id", type: MAPS_TO }
+      - { from: "column:employee_departments.department_id", to: "property:department_internal_id", type: MAPS_TO }
+      - { from: "column:employee_departments.employee_id", to: "property:employee_internal_id", type: MAPS_TO }
+      - { from: "column:employees.id", to: "property:employee_internal_id", type: MAPS_TO }
+      - { from: "column:employees.branch_id", to: "property:branch_internal_id", type: MAPS_TO }
+      - { from: "column:employees.email", to: "property:email", type: MAPS_TO }
+      - { from: "column:employees.first_name", to: "property:first_name", type: MAPS_TO }
+      - { from: "column:employees.hire_date", to: "property:employees_hire_date", type: MAPS_TO }
+      - { from: "column:employees.last_name", to: "property:last_name", type: MAPS_TO }
+      - { from: "column:employees.phone", to: "property:phone", type: MAPS_TO }
+      - { from: "column:investment_assets.id", to: "property:investment_asset_internal_id", type: MAPS_TO }
+      - { from: "column:investment_assets.asset_type", to: "property:investment_assets_asset_type", type: MAPS_TO }
+      - { from: "column:investment_assets.investment_id", to: "property:investment_internal_id", type: MAPS_TO }
+      - { from: "column:investment_assets.purchase_date", to: "property:investment_assets_purchase_date", type: MAPS_TO }
+      - { from: "column:investment_assets.purchase_price", to: "property:investment_assets_purchase_price", type: MAPS_TO }
+      - { from: "column:investment_assets.quantity", to: "property:investment_assets_quantity", type: MAPS_TO }
+      - { from: "column:investment_assets.symbol", to: "property:investment_assets_symbol", type: MAPS_TO }
+      - { from: "column:investments.id", to: "property:investment_internal_id", type: MAPS_TO }
+      - { from: "column:investments.created_date", to: "property:investments_created_date", type: MAPS_TO }
+      - { from: "column:investments.customer_id", to: "property:customer_internal_id", type: MAPS_TO }
+      - { from: "column:investments.portfolio_name", to: "property:investments_portfolio_name", type: MAPS_TO }
+      - { from: "column:kyc_documents.id", to: "property:kyc_document_internal_id", type: MAPS_TO }
+      - { from: "column:kyc_documents.customer_id", to: "property:customer_internal_id", type: MAPS_TO }
+      - { from: "column:kyc_documents.document_number", to: "property:kyc_identity_document_number", type: MAPS_TO }
+      - { from: "column:kyc_documents.document_type", to: "property:kyc_documents_document_type", type: MAPS_TO }
+      - { from: "column:kyc_documents.expiry_date", to: "property:kyc_documents_expiry_date", type: MAPS_TO }
+      - { from: "column:kyc_documents.verification_status", to: "property:kyc_documents_verification_status", type: MAPS_TO }
+      - { from: "column:loan_payments.id", to: "property:loan_payment_internal_id", type: MAPS_TO }
+      - { from: "column:loan_payments.amount", to: "property:loan_payments_amount", type: MAPS_TO }
+      - { from: "column:loan_payments.interest_paid", to: "property:loan_payments_interest_paid", type: MAPS_TO }
+      - { from: "column:loan_payments.loan_id", to: "property:loan_internal_id", type: MAPS_TO }
+      - { from: "column:loan_payments.payment_date", to: "property:loan_payments_payment_date", type: MAPS_TO }
+      - { from: "column:loan_payments.principal_paid", to: "property:loan_payments_principal_paid", type: MAPS_TO }
+      - { from: "column:loans.id", to: "property:loan_internal_id", type: MAPS_TO }
+      - { from: "column:loans.amount", to: "property:loans_amount", type: MAPS_TO }
+      - { from: "column:loans.branch_id", to: "property:branch_internal_id", type: MAPS_TO }
+      - { from: "column:loans.customer_id", to: "property:customer_internal_id", type: MAPS_TO }
+      - { from: "column:loans.interest_rate", to: "property:loans_interest_rate", type: MAPS_TO }
+      - { from: "column:loans.loan_number", to: "property:loan_contract_number", type: MAPS_TO }
+      - { from: "column:loans.start_date", to: "property:loans_start_date", type: MAPS_TO }
+      - { from: "column:loans.status", to: "property:loans_status", type: MAPS_TO }
+      - { from: "column:loans.term_months", to: "property:loans_term_months", type: MAPS_TO }
+      - { from: "column:merchant_accounts.id", to: "property:merchant_account_internal_id", type: MAPS_TO }
+      - { from: "column:merchant_accounts.business_name", to: "property:merchant_accounts_business_name", type: MAPS_TO }
+      - { from: "column:merchant_accounts.customer_id", to: "property:customer_internal_id", type: MAPS_TO }
+      - { from: "column:merchant_accounts.merchant_category_code", to: "property:merchant_accounts_merchant_category_code", type: MAPS_TO }
+      - { from: "column:merchant_accounts.status", to: "property:merchant_accounts_status", type: MAPS_TO }
+      - { from: "column:mortgages.id", to: "property:mortgage_internal_id", type: MAPS_TO }
+      - { from: "column:mortgages.down_payment", to: "property:mortgages_down_payment", type: MAPS_TO }
+      - { from: "column:mortgages.loan_id", to: "property:loan_internal_id", type: MAPS_TO }
+      - { from: "column:mortgages.property_address", to: "property:mortgages_property_address", type: MAPS_TO }
+      - { from: "column:mortgages.property_value", to: "property:mortgages_property_value", type: MAPS_TO }
+      - { from: "column:overdraft_protections.id", to: "property:overdraft_protection_internal_id", type: MAPS_TO }
+      - { from: "column:overdraft_protections.account_id", to: "property:account_internal_id", type: MAPS_TO }
+      - { from: "column:overdraft_protections.account_id", to: "property:overdraft_protected_account_id", type: MAPS_TO }
+      - { from: "column:overdraft_protections.linked_account_id", to: "property:account_internal_id", type: MAPS_TO }
+      - { from: "column:overdraft_protections.linked_account_id", to: "property:overdraft_linked_account_id", type: MAPS_TO }
+      - { from: "column:overdraft_protections.protection_limit", to: "property:overdraft_protections_protection_limit", type: MAPS_TO }
+      - { from: "column:pos_terminals.id", to: "property:pos_terminal_internal_id", type: MAPS_TO }
+      - { from: "column:pos_terminals.merchant_account_id", to: "property:merchant_account_internal_id", type: MAPS_TO }
+      - { from: "column:pos_terminals.serial_number", to: "property:pos_terminal_serial_number", type: MAPS_TO }
+      - { from: "column:pos_terminals.status", to: "property:pos_terminals_status", type: MAPS_TO }
+      - { from: "column:pos_transactions.id", to: "property:pos_transaction_internal_id", type: MAPS_TO }
+      - { from: "column:pos_transactions.amount", to: "property:transaction_amount", type: MAPS_TO }
+      - { from: "column:pos_transactions.authorization_code", to: "property:pos_transactions_authorization_code", type: MAPS_TO }
+      - { from: "column:pos_transactions.card_id", to: "property:card_internal_id", type: MAPS_TO }
+      - { from: "column:pos_transactions.terminal_id", to: "property:pos_terminal_internal_id", type: MAPS_TO }
+      - { from: "column:pos_transactions.timestamp", to: "property:transaction_time", type: MAPS_TO }
+      - { from: "column:safe_deposit_boxes.id", to: "property:safe_deposit_box_internal_id", type: MAPS_TO }
+      - { from: "column:safe_deposit_boxes.annual_fee", to: "property:safe_deposit_boxes_annual_fee", type: MAPS_TO }
+      - { from: "column:safe_deposit_boxes.box_number", to: "property:safe_deposit_box_business_number", type: MAPS_TO }
+      - { from: "column:safe_deposit_boxes.branch_id", to: "property:branch_internal_id", type: MAPS_TO }
+      - { from: "column:safe_deposit_boxes.size", to: "property:safe_deposit_boxes_size", type: MAPS_TO }
+      - { from: "column:safe_deposit_boxes.status", to: "property:safe_deposit_boxes_status", type: MAPS_TO }
+      - { from: "column:safe_deposit_leases.id", to: "property:safe_deposit_lease_internal_id", type: MAPS_TO }
+      - { from: "column:safe_deposit_leases.box_id", to: "property:safe_deposit_box_internal_id", type: MAPS_TO }
+      - { from: "column:safe_deposit_leases.customer_id", to: "property:customer_internal_id", type: MAPS_TO }
+      - { from: "column:safe_deposit_leases.end_date", to: "property:safe_deposit_leases_end_date", type: MAPS_TO }
+      - { from: "column:safe_deposit_leases.start_date", to: "property:safe_deposit_leases_start_date", type: MAPS_TO }
+      - { from: "column:standing_orders.id", to: "property:standing_order_internal_id", type: MAPS_TO }
+      - { from: "column:standing_orders.amount", to: "property:standing_orders_amount", type: MAPS_TO }
+      - { from: "column:standing_orders.destination_account_id", to: "property:account_internal_id", type: MAPS_TO }
+      - { from: "column:standing_orders.destination_account_id", to: "property:standing_order_destination_account_id", type: MAPS_TO }
+      - { from: "column:standing_orders.frequency", to: "property:standing_orders_frequency", type: MAPS_TO }
+      - { from: "column:standing_orders.next_run_date", to: "property:standing_orders_next_run_date", type: MAPS_TO }
+      - { from: "column:standing_orders.source_account_id", to: "property:account_internal_id", type: MAPS_TO }
+      - { from: "column:standing_orders.source_account_id", to: "property:standing_order_source_account_id", type: MAPS_TO }
+      - { from: "column:support_messages.id", to: "property:support_message_internal_id", type: MAPS_TO }
+      - { from: "column:support_messages.message", to: "property:support_messages_message", type: MAPS_TO }
+      - { from: "column:support_messages.sender_type", to: "property:support_messages_sender_type", type: MAPS_TO }
+      - { from: "column:support_messages.sent_date", to: "property:support_messages_sent_date", type: MAPS_TO }
+      - { from: "column:support_messages.ticket_id", to: "property:support_ticket_internal_id", type: MAPS_TO }
+      - { from: "column:transactions.id", to: "property:account_transaction_internal_id", type: MAPS_TO }
+      - { from: "column:transactions.account_id", to: "property:account_internal_id", type: MAPS_TO }
+      - { from: "column:transactions.amount", to: "property:transaction_amount", type: MAPS_TO }
+      - { from: "column:transactions.description", to: "property:transactions_description", type: MAPS_TO }
+      - { from: "column:transactions.timestamp", to: "property:transaction_time", type: MAPS_TO }
+      - { from: "column:transactions.type", to: "property:transactions_type", type: MAPS_TO }
+      - { from: "column:transfers.id", to: "property:transfer_internal_id", type: MAPS_TO }
+      - { from: "column:transfers.amount", to: "property:transfers_amount", type: MAPS_TO }
+      - { from: "column:transfers.description", to: "property:transfers_description", type: MAPS_TO }
+      - { from: "column:transfers.destination_account_id", to: "property:account_internal_id", type: MAPS_TO }
+      - { from: "column:transfers.destination_account_id", to: "property:transfer_destination_account_id", type: MAPS_TO }
+      - { from: "column:transfers.source_account_id", to: "property:account_internal_id", type: MAPS_TO }
+      - { from: "column:transfers.source_account_id", to: "property:transfer_source_account_id", type: MAPS_TO }
+      - { from: "column:transfers.timestamp", to: "property:transfers_timestamp", type: MAPS_TO }
+  # QUEST-GENERATOR:END

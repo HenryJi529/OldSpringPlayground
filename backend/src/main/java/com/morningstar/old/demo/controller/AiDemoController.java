@@ -39,7 +39,7 @@ public class AiDemoController {
     /**
      * 本接口使用的 MCP server 名字列表（对应 application.yml 中 app.ai.mcp.servers 的 key）
      */
-    private static final List<String> MCP_NAMES = Collections.singletonList("demo");
+    private static final List<String> MCP_NAMES = Arrays.asList("demo", "quest");
 
     private final ChatModel chatModel;
     private final ChatSessionFactory chatSessionFactory;

@@ -28,6 +28,7 @@
         <openapi.version>1.6.15</openapi.version>
         <hutool.version>5.8.29</hutool.version>
         <fuzzywuzzy.version>1.4.0</fuzzywuzzy.version>
+        <jgrapht.version>1.5.3</jgrapht.version>
     </properties>
 
     <dependencies>
@@ -106,6 +107,18 @@
             <groupId>me.xdrop</groupId>
             <artifactId>fuzzywuzzy</artifactId>
             <version>${fuzzywuzzy.version}</version>
+        </dependency>
+
+        <!-- Java原生图机构 -->
+        <dependency>
+            <groupId>org.jgrapht</groupId>
+            <artifactId>jgrapht-core</artifactId>
+            <version>${jgrapht.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jgrapht</groupId>
+            <artifactId>jgrapht-io</artifactId>
+            <version>${jgrapht.version}</version>
         </dependency>
 
         <!-- solon-ai：以 MCP 方式暴露接口 -->

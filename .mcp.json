@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "mysql": {
+      "command": "mcp-mysql",
+      "args": [
+        "mysql://root:1234asdw@localhost:3306/bank"
+      ],
+      "type": "stdio"
+    },
+    "redis": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-redis",
+        "redis://:@localhost:6379"
+      ]
+    },
+    "idea": {
+      "url": "http://127.0.0.1:64342/stream",
+      "type": "http"
+    }
+  }
+}

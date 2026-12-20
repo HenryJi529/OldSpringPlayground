@@ -4,8 +4,10 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import me.xdrop.fuzzywuzzy.FuzzySearch;
 
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 字符串相似度工具
@@ -22,13 +24,26 @@ public class StringSimilarityUtil {
      * 在候选集里找与输入最相似的一项
      */
     public static Match bestMatch(String input, List<String> candidates) {
+        List<Match> matches = bestMatch(input, candidates, 1);
+        return matches.isEmpty() ? null : matches.get(0);
+    }
+
+    /**
+     * 按相似度从高到低返回前 topK 项；同分时保持候选集的原始顺序。
+     */
+    public static List<Match> bestMatch(String input, List<String> candidates, int topK) {
+        if (topK < 1) {
+            throw new IllegalArgumentException("topK 必须大于 0");
+        }
         if (input == null || input.trim().isEmpty() || candidates == null || candidates.isEmpty()) {
-            return null;
+            return Collections.emptyList();
         }
         return candidates.stream()
                 .map(candidate -> new Match(candidate,
                         FuzzySearch.tokenSortRatio(input.trim(), candidate.trim()) / 100d))
-                .max(Comparator.comparingDouble(Match::getConfidence)).orElse(null);
+                .sorted(Comparator.comparingDouble(Match::getConfidence).reversed())
+                .limit(topK)
+                .collect(Collectors.toList());
     }
 
     /**

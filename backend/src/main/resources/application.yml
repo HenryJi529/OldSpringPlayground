@@ -126,6 +126,11 @@ app:
   # QUEST-GENERATOR:BEGIN
   # 智能问数语义配置：bank 库物理层、语义层与码值层；行数为配置生成时的实测快照
   quest:
+    datasource:
+      url: jdbc:mysql://localhost:3306/bank?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false
+      username: root
+      password: 1234asdw
+      driver-class-name: com.mysql.jdbc.Driver
     tables:
       - id: "table:accounts"
         name: "账户"

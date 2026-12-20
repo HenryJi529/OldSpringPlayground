@@ -1,10 +1,10 @@
 package com.morningstar.old.demo.controller;
 
-import com.morningstar.old.demo.mcp.QuestEndpoint;
-import com.morningstar.old.demo.mcp.QuestEndpoint.EdgeType;
-import com.morningstar.old.demo.mcp.QuestEndpoint.GraphEdge;
-import com.morningstar.old.demo.mcp.QuestEndpoint.GraphNode;
-import com.morningstar.old.demo.mcp.QuestEndpoint.NodeType;
+import com.morningstar.old.demo.mcp.quest.Ontology;
+import com.morningstar.old.demo.mcp.quest.Ontology.EdgeType;
+import com.morningstar.old.demo.mcp.quest.Ontology.GraphEdge;
+import com.morningstar.old.demo.mcp.quest.Ontology.GraphNode;
+import com.morningstar.old.demo.mcp.quest.Ontology.NodeType;
 import com.morningstar.old.infra.response.R;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -29,12 +29,12 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class QuestController {
 
-    private final QuestEndpoint questEndpoint;
+    private final Ontology ontology;
 
     @Operation(summary = "获取本体图摘要")
     @GetMapping("/graph")
     public R<GraphView> graph() {
-        Graph<GraphNode, GraphEdge> graph = questEndpoint.getOntology().getGraph();
+        Graph<GraphNode, GraphEdge> graph = ontology.getGraph();
         List<NodeView> nodes = graph.vertexSet().stream()
                 .map(node -> new NodeView(node.getId(), node.getType(), node.getName()))
                 .collect(Collectors.toList());
@@ -50,7 +50,7 @@ public class QuestController {
     @Operation(summary = "获取节点详情")
     @GetMapping("/node")
     public R<GraphNode> node(@RequestParam("id") String id) {
-        GraphNode node = questEndpoint.getOntology().getNodeById().get(id);
+        GraphNode node = ontology.getNodeById().get(id);
         if (node == null) {
             return R.error(HttpStatus.NOT_FOUND.name(), "节点不存在");
         }

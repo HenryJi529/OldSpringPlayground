@@ -1,15 +1,16 @@
-package com.morningstar.old.demo.mcp;
+package com.morningstar.old.demo.mcp.quest;
 
-import com.morningstar.old.demo.mcp.QuestEndpoint.ConceptNode;
-import com.morningstar.old.demo.mcp.QuestEndpoint.ColumnNode;
-import com.morningstar.old.demo.mcp.QuestEndpoint.EdgeCfg;
-import com.morningstar.old.demo.mcp.QuestEndpoint.EdgeType;
-import com.morningstar.old.demo.mcp.QuestEndpoint.EnumNode;
-import com.morningstar.old.demo.mcp.QuestEndpoint.GraphEdge;
-import com.morningstar.old.demo.mcp.QuestEndpoint.GraphNode;
-import com.morningstar.old.demo.mcp.QuestEndpoint.NodeType;
-import com.morningstar.old.demo.mcp.QuestEndpoint.PropertyNode;
-import com.morningstar.old.demo.mcp.QuestEndpoint.TableNode;
+import com.morningstar.old.demo.mcp.quest.Ontology;
+import com.morningstar.old.demo.mcp.quest.Ontology.ConceptNode;
+import com.morningstar.old.demo.mcp.quest.Ontology.ColumnNode;
+import com.morningstar.old.demo.mcp.quest.Ontology.EdgeCfg;
+import com.morningstar.old.demo.mcp.quest.Ontology.EdgeType;
+import com.morningstar.old.demo.mcp.quest.Ontology.EnumNode;
+import com.morningstar.old.demo.mcp.quest.Ontology.GraphEdge;
+import com.morningstar.old.demo.mcp.quest.Ontology.GraphNode;
+import com.morningstar.old.demo.mcp.quest.Ontology.NodeType;
+import com.morningstar.old.demo.mcp.quest.Ontology.PropertyNode;
+import com.morningstar.old.demo.mcp.quest.Ontology.TableNode;
 import org.jgrapht.Graph;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
-class QuestEndpointTest {
+class OntologyTest {
 
     private static final Set<String> NON_QUERYABLE_COLUMNS = new HashSet<>(Arrays.asList(
             "column:cards.cvv", "column:cards.pin_hash"));
@@ -68,10 +69,10 @@ class QuestEndpointTest {
     }
 
     @Autowired
-    private QuestEndpoint.QuestProperties questProperties;
+    private Ontology.QuestProperties questProperties;
 
     @Autowired
-    private QuestEndpoint questEndpoint;
+    private Ontology ontology;
 
     /**
      * 校验 Spring 启动时创建的全局 Ontology：分类集合、ID 索引和图共享同一批配置节点实例。
@@ -79,7 +80,6 @@ class QuestEndpointTest {
      */
     @Test
     void validateOntologyAssembly() {
-        QuestEndpoint.Ontology ontology = questEndpoint.getOntology();
         List<GraphNode> configuredNodes = new ArrayList<>();
         configuredNodes.addAll(questProperties.getTables());
         configuredNodes.addAll(questProperties.getColumns());
@@ -126,7 +126,7 @@ class QuestEndpointTest {
      */
     @Test
     void validateGenericGraphContract() {
-        Graph<GraphNode, GraphEdge> graph = questEndpoint.getOntology().getGraph();
+        Graph<GraphNode, GraphEdge> graph = ontology.getGraph();
 
         List<GraphNode> configuredNodes = new ArrayList<>();
         configuredNodes.addAll(questProperties.getTables());
@@ -165,7 +165,7 @@ class QuestEndpointTest {
             }
         });
 
-        for (ColumnNode column : questEndpoint.getOntology().getColumns()) {
+        for (ColumnNode column : ontology.getColumns()) {
             Set<GraphEdge> ownership = graphIncoming(graph, column, EdgeType.HAS_COLUMN);
             assertThat(ownership).hasSize(1);
             assertThat(graphOutgoing(graph, column, EdgeType.USE_ENUM)).hasSizeLessThanOrEqualTo(1);
@@ -175,15 +175,15 @@ class QuestEndpointTest {
             String expectedTableId = "table:" + columnId.substring("column:".length(), separator);
             assertThat(graph.getEdgeSource(ownership.iterator().next()).getId()).isEqualTo(expectedTableId);
         }
-        for (TableNode table : questEndpoint.getOntology().getTables()) {
+        for (TableNode table : ontology.getTables()) {
             assertThat(graphOutgoing(graph, table, EdgeType.REALIZES)).hasSize(1);
         }
-        for (PropertyNode property : questEndpoint.getOntology().getProperties()) {
+        for (PropertyNode property : ontology.getProperties()) {
             assertThat(graphIncoming(graph, property, EdgeType.MAPS_TO)).isNotEmpty();
             assertThat(graphIncoming(graph, property, EdgeType.HAS_PROPERTY)).isNotEmpty();
         }
 
-        for (ConceptNode concept : questEndpoint.getOntology().getConcepts()) {
+        for (ConceptNode concept : ontology.getConcepts()) {
             Set<GraphEdge> realizedBy = graphIncoming(graph, concept, EdgeType.REALIZES);
             Set<GraphEdge> children = graphIncoming(graph, concept, EdgeType.IS_A);
             assertThat(graphOutgoing(graph, concept, EdgeType.IS_A)).hasSizeLessThanOrEqualTo(1);
@@ -207,7 +207,7 @@ class QuestEndpointTest {
         }
 
         // 沿单父节点链向上走，重复访问即说明 IS_A 成环。
-        for (ConceptNode concept : questEndpoint.getOntology().getConcepts()) {
+        for (ConceptNode concept : ontology.getConcepts()) {
             Set<GraphNode> visited = new HashSet<>();
             GraphNode current = concept;
             while (current != null) {

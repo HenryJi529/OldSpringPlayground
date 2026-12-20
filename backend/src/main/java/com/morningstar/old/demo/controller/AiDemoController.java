@@ -14,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.noear.solon.ai.chat.*;
 import org.noear.solon.ai.chat.message.AssistantMessage;
 import org.noear.solon.ai.chat.message.ChatMessage;
+import org.noear.solon.net.http.HttpResponseException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,6 +24,7 @@ import reactor.core.Disposable;
 
 import javax.validation.Valid;
 import javax.validation.constraints.NotBlank;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
 
@@ -95,8 +97,9 @@ public class AiDemoController {
                     })
                     .call();
         } catch (Exception e) {
-            log.error("AI 调用失败, account={}", account, e);
-            return R.error("AI 调用失败: " + e.getMessage());
+            String errorMessage = resolveAiErrorMessage(e);
+            log.error("AI 调用失败, account={}, error={}", account, errorMessage, e);
+            return R.error("AI 调用失败: " + errorMessage);
         }
 
         if (resp.getError() != null) {
@@ -175,8 +178,10 @@ public class AiDemoController {
                             }
                         },
                         ex -> {
-                            log.error("AI 流式调用失败, account={}, session={}", account, sessionId, ex);
-                            stream.error(ex.getMessage());
+                            String errorMessage = resolveAiErrorMessage(ex);
+                            log.error("AI 流式调用失败, account={}, session={}, error={}",
+                                    account, sessionId, errorMessage, ex);
+                            stream.error(errorMessage);
                             emitter.complete();
                         },
                         () -> {
@@ -262,5 +267,21 @@ public class AiDemoController {
      */
     private void bindToken(ChatOptions options, String account) {
         options.interceptorAdd(new TokenRelayInterceptor(mcpClientUtil.createToken(account)));
+    }
+
+    /** 打印模型服务商的原始错误响应，避免只剩 HTTP 状态码。 */
+    private static String resolveAiErrorMessage(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current instanceof HttpResponseException) {
+                byte[] body = ((HttpResponseException) current).bodyBytes();
+                if (body != null && body.length > 0) {
+                    return error.getMessage() + ", responseBody="
+                            + new String(body, StandardCharsets.UTF_8);
+                }
+            }
+            current = current.getCause();
+        }
+        return error.getMessage();
     }
 }

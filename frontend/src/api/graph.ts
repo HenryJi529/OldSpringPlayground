@@ -58,12 +58,13 @@ export function fetchNodeDetail(id: string): Promise<GraphNodeDetail> {
   return request<GraphNodeDetail>(`/demo/quest/node?id=${encodeURIComponent(id)}`)
 }
 
-/** GET /demo/quest/search 的 data：命中的四类节点 ID 与未命中关键词 */
+/** GET /demo/quest/search 的 data：命中的五类节点 ID 与未命中关键词 */
 export interface SearchIds {
   conceptIds: string[]
   propertyIds: string[]
   tableIds: string[]
   columnIds: string[]
+  enumIds: string[]
   unmatchedKeywords: string[]
 }
 

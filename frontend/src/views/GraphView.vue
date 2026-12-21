@@ -524,7 +524,7 @@ async function onSearch() {
     const res = await fetchSearch(input.keywords.join(','), input.topK)
     if (mySeq !== focusSeq || !graph || !fullData) return
     searchPhase.value = 'rendering'
-    matchedIds = new Set([...res.conceptIds, ...res.propertyIds, ...res.tableIds, ...res.columnIds])
+    matchedIds = new Set([...res.conceptIds, ...res.propertyIds, ...res.tableIds, ...res.columnIds, ...res.enumIds])
     if (!searchActive.value) expandedBeforeSearch = [...expandedTables.value]
 
     // 自动展开命中表（用户已确认），随后重渲染，再应用灰显（setData 会清空旧状态）。

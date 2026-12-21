@@ -84,6 +84,7 @@ public class QuestController {
         Set<String> propertyIds = new LinkedHashSet<>();
         Set<String> tableIds = new LinkedHashSet<>();
         Set<String> columnIds = new LinkedHashSet<>();
+        Set<String> enumIds = new LinkedHashSet<>();
 
         for (OntologySearchResult.KeywordMatch match : result.getKeywordMatches()) {
             GraphNode node = ontology.getNodeById().get(match.getNodeId());
@@ -102,8 +103,11 @@ public class QuestController {
         for (Ontology.ColumnNode column : result.getColumns()) {
             columnIds.add(column.getId());
         }
+        for (Ontology.EnumNode enumNode : result.getEnums()) {
+            enumIds.add(enumNode.getId());
+        }
 
-        return R.ok(new SearchView(conceptIds, propertyIds, tableIds, columnIds,
+        return R.ok(new SearchView(conceptIds, propertyIds, tableIds, columnIds, enumIds,
                 result.getUnmatchedKeywords()));
     }
 
@@ -152,6 +156,7 @@ public class QuestController {
         private Set<String> propertyIds;
         private Set<String> tableIds;
         private Set<String> columnIds;
+        private Set<String> enumIds;
         private List<String> unmatchedKeywords;
     }
 }

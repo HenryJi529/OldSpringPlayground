@@ -5,7 +5,7 @@ import lombok.Data;
 import java.util.List;
 import java.util.Set;
 
-/** search_ontology 的领域结果：命中的概念/属性、未命中关键词、概念细化建议及物理子图表/列/连接。 */
+/** search_ontology 的领域结果：命中的概念/属性、未命中关键词、概念细化建议及物理子图表/列/码值/连接。 */
 @Data
 public class OntologySearchResult {
     private final List<KeywordMatch> keywordMatches;
@@ -13,6 +13,7 @@ public class OntologySearchResult {
     private final List<ConceptRefinement> conceptRefinements;
     private final Set<Ontology.TableNode> tables;
     private final Set<Ontology.ColumnNode> columns;
+    private final Set<Ontology.EnumNode> enums;
     private final List<Connection> connections;
 
     @Data

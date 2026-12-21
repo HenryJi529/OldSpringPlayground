@@ -70,7 +70,8 @@ public class QuestEndpoint implements IMcpServerEndpoint {
     }
 
     @ToolMapping(name = "search_ontology", title = "搜索本体子图",
-            description = "根据业务关键词搜索 Concept 和 Property，返回相关 Table、Column 及 HAS_COLUMN、MAPS_TO 关系，用于准备只读 SQL；"
+            description = "根据业务关键词搜索 Concept 和 Property，返回相关 Table、Column、Enum 及 HAS_COLUMN、MAPS_TO、USE_ENUM 关系，用于准备只读 SQL；"
+            + "Enum 的 mappings 给出码值到中文含义的映射，用于理解无语义码值并生成正确的筛选条件；"
             + "unmatchedKeywords 表示未可靠命中的关键词，可减少修饰词、换用上位术语或别名重试；"
             + "conceptRefinements 给出无直接表的父 Concept 及其直接子 Concept，应选择更具体的子概念继续搜索。")
     public OntologySearchResult searchOntology(

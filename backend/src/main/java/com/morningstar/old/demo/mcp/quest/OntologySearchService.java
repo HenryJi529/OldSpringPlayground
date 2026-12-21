@@ -68,6 +68,7 @@ public class OntologySearchService {
                 buildConceptRefinements(keywordMatches),
                 physicalSubgraph.getTables(),
                 physicalSubgraph.getColumns(),
+                physicalSubgraph.getEnums(),
                 physicalSubgraph.getConnections()
         );
     }
@@ -153,12 +154,22 @@ public class OntologySearchService {
             }
         }
 
-        return new PhysicalSubgraph(selectedTables, selectedColumns,
-                buildConnections(selectedTables, selectedColumns));
+        Set<Ontology.EnumNode> selectedEnums = new LinkedHashSet<>();
+        for (Ontology.ColumnNode column : selectedColumns) {
+            for (Ontology.GraphEdge usage : graph.outgoingEdgesOf(column)) {
+                if (usage.getType() == Ontology.EdgeType.USE_ENUM) {
+                    selectedEnums.add((Ontology.EnumNode) graph.getEdgeTarget(usage));
+                }
+            }
+        }
+
+        return new PhysicalSubgraph(selectedTables, selectedColumns, selectedEnums,
+                buildConnections(selectedTables, selectedColumns, selectedEnums));
     }
 
     private List<OntologySearchResult.Connection> buildConnections(
-            Set<Ontology.TableNode> tables, Set<Ontology.ColumnNode> columns) {
+            Set<Ontology.TableNode> tables, Set<Ontology.ColumnNode> columns,
+            Set<Ontology.EnumNode> enums) {
         Graph<Ontology.GraphNode, Ontology.GraphEdge> graph = ontology.getGraph();
         List<OntologySearchResult.Connection> connections = new ArrayList<>();
 
@@ -177,6 +188,15 @@ public class OntologySearchService {
                 if (edge != null && edge.getType() == Ontology.EdgeType.MAPS_TO) {
                     connections.add(new OntologySearchResult.Connection(
                             column.getId(), Ontology.EdgeType.MAPS_TO, property.getId()));
+                }
+            }
+        }
+        for (Ontology.ColumnNode column : columns) {
+            for (Ontology.EnumNode enumNode : enums) {
+                Ontology.GraphEdge edge = graph.getEdge(column, enumNode);
+                if (edge != null && edge.getType() == Ontology.EdgeType.USE_ENUM) {
+                    connections.add(new OntologySearchResult.Connection(
+                            column.getId(), Ontology.EdgeType.USE_ENUM, enumNode.getId()));
                 }
             }
         }
@@ -222,6 +242,7 @@ public class OntologySearchService {
     private static class PhysicalSubgraph {
         private final Set<Ontology.TableNode> tables;
         private final Set<Ontology.ColumnNode> columns;
+        private final Set<Ontology.EnumNode> enums;
         private final List<OntologySearchResult.Connection> connections;
     }
 }

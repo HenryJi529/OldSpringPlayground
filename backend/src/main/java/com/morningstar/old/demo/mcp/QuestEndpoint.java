@@ -60,7 +60,10 @@ public class QuestEndpoint implements IMcpServerEndpoint {
     }
 
     @ToolMapping(name = "execute_sql", title = "执行只读查询",
-            description = "执行一条只读查询，不允许多语句、写操作或行锁；返回 列类型列表、按列名组织的行对象列表，以及以毫秒计的耗时。")
+            description = "执行一条只读查询，不允许多语句、写操作或行锁；"
+                    + "返回 列类型列表、按列名组织的行对象列表，以及以毫秒计的耗时。"
+                    + "需要联表时，先通过 search_ontology 获取各表总记录数(rows)与DDL(definition)，行数少的表作驱动表，等值连接优先落在已建索引（主键/唯一/外键）的列上。"
+    )
     public SqlQueryResult executeSql(
             @Param(description = "一条只读查询；重复的结果列名必须使用 AS 设置唯一别名") String sql
     ) {

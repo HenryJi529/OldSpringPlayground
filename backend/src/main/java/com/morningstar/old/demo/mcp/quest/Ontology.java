@@ -6,6 +6,7 @@ import org.jgrapht.Graph;
 import org.jgrapht.graph.AsUnmodifiableGraph;
 import org.jgrapht.graph.DefaultEdge;
 import org.jgrapht.graph.SimpleDirectedGraph;
+import org.noear.solon.annotation.Param;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.ConstructorBinding;
@@ -151,7 +152,9 @@ public class Ontology {
     @Getter
     @ToString(callSuper = true)
     public static class TableNode extends GraphNode {
+        @Param(description = "该表的DDL，含列、主键、唯一键、外键，可用于判断连接列是否有索引")
         private final String definition;
+        @Param(description = "该表的总记录数（量级，非实时），用于比较表规模、确定多表 JOIN 的驱动表")
         private final Integer rows;
 
         @ConstructorBinding
@@ -166,7 +169,8 @@ public class Ontology {
     @Getter
     @ToString(callSuper = true)
     public static class ColumnNode extends GraphNode {
-        private final String unit; // 字段存储单位，如 元/月/份/百分数；无单位时为空串
+        @Param(description = "字段存储单位，如 元/月/份/百分数；无单位时为空串。用户提到“万元/亿元”等口径时需据此换算（如除以 10000）", required = false)
+        private final String unit;
 
         @ConstructorBinding
         public ColumnNode(String id, String name, String description, List<String> aliases, String unit) {
@@ -196,6 +200,7 @@ public class Ontology {
     @Getter
     @ToString(callSuper = true)
     public static class EnumNode extends GraphNode {
+        @Param(description = "码值 code 到中文含义的映射")
         private final Map<String, String> mappings;
 
         @ConstructorBinding

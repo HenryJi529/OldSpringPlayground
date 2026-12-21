@@ -173,9 +173,6 @@ public class DemoEndpoint implements IMcpServerEndpoint {
         }
     }
 
-    /**
-     * 输出 POJO 的字段一律 @Param(description = "...", required = false)，入参才用默认的 required=true。
-     */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor

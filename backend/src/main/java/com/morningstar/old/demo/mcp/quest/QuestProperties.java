@@ -14,6 +14,7 @@ import java.util.List;
 public class QuestProperties {
     private OntologyProperties ontology;
     private DataSourceProperties datasource = new DataSourceProperties();
+    private int queryMaxRows;
 
     @Data
     public static class OntologyProperties {

@@ -121,14 +121,14 @@ app:
         # 信任名册：iss → 该签发方的公钥（X.509 单行 base64）。新调用方接入 = 对方自产密钥对 + 此处登记公钥
         issuers:
           self: "${MCP_PUBLIC_KEY}"
-  # QUEST-GENERATOR:BEGIN
-  # 智能问数语义配置：bank 库物理层、语义层与码值层；行数为配置生成时的实测快照
   quest:
+    query-max-rows: 100
     datasource:
       url: jdbc:mysql://localhost:3306/bank?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false
       username: root
       password: 1234asdw
       driver-class-name: com.mysql.jdbc.Driver
+    # QUEST-ONTOLOGY-GENERATOR:BEGIN
     ontology:
       tables:
         - id: "table:accounts"
@@ -2674,4 +2674,4 @@ app:
         - { from: "column:transfers.source_account_id", to: "property:account_internal_id", type: MAPS_TO }
         - { from: "column:transfers.source_account_id", to: "property:transfer_source_account_id", type: MAPS_TO }
         - { from: "column:transfers.timestamp", to: "property:transfers_timestamp", type: MAPS_TO }
-  # QUEST-GENERATOR:END
+    # QUEST-ONTOLOGY-GENERATOR:END

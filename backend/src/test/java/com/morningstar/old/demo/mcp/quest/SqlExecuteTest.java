@@ -20,6 +20,9 @@ class SqlExecuteTest {
     private QuestEndpoint questEndpoint;
 
     @Autowired
+    private QuestProperties questProperties;
+
+    @Autowired
     private ObjectMapper objectMapper;
 
     private QuestEndpoint questEndpoint() {
@@ -47,11 +50,15 @@ class SqlExecuteTest {
         assertThat(result.getRows().get(0).keySet()).containsExactly("customer_count");
         assertThat(result.getRows().get(0).get("customer_count")).isInstanceOf(Number.class);
 
-        assertThat(json.size()).isEqualTo(2);
+        assertThat(json.size()).isEqualTo(4);
         assertThat(json.has("types")).isTrue();
         assertThat(json.has("rows")).isTrue();
+        assertThat(json.has("elapsedMs")).isTrue();
+        assertThat(json.has("truncated")).isTrue();
         assertThat(json.has("columns")).isFalse();
         assertThat(json.has("rowCount")).isFalse();
+        assertThat(result.isTruncated()).isFalse();
+        assertThat(json.get("truncated").asBoolean()).isFalse();
         assertThat(json.get("rows").get(0).get("customer_count").isIntegralNumber()).isTrue();
     }
 
@@ -148,5 +155,30 @@ class SqlExecuteTest {
         assertThat(row.get("nullable_value")).isNull();
         assertThat(json.get("rows").get(0).has("nullable_value")).isTrue();
         assertThat(json.get("rows").get(0).get("nullable_value").isNull()).isTrue();
+    }
+
+    @Test
+    void truncatesRowsBeyondMaxRows() throws Exception {
+        QuestEndpoint.SqlQueryResult result = questEndpoint().executeSql("SELECT * FROM accounts");
+
+        assertThat(result.isTruncated()).isTrue();
+        assertThat(result.getRows()).hasSize(questProperties.getQueryMaxRows());
+
+        JsonNode json = objectMapper.readTree(objectMapper.writeValueAsString(result));
+        assertThat(json.get("truncated").asBoolean()).isTrue();
+        assertThat(json.get("rows").size()).isEqualTo(questProperties.getQueryMaxRows());
+    }
+
+    @Test
+    void notTruncatedWhenResultWithinMaxRows() throws Exception {
+        QuestEndpoint.SqlQueryResult result = questEndpoint().executeSql(
+                "SELECT * FROM accounts WHERE 1 = 0");
+
+        assertThat(result.isTruncated()).isFalse();
+        assertThat(result.getRows()).isEmpty();
+
+        JsonNode json = objectMapper.readTree(objectMapper.writeValueAsString(result));
+        assertThat(json.get("truncated").asBoolean()).isFalse();
+        assertThat(json.get("rows").size()).isZero();
     }
 }

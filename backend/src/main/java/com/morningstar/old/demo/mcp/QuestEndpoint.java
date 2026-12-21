@@ -34,6 +34,8 @@ public class QuestEndpoint implements IMcpServerEndpoint {
     @Getter
     private final DataSource questDataSource;
 
+    private final QuestProperties questProperties;
+
     private final OntologySearchService ontologySearchService;
 
     @PreDestroy
@@ -44,6 +46,7 @@ public class QuestEndpoint implements IMcpServerEndpoint {
     }
 
     public QuestEndpoint(QuestProperties properties, OntologySearchService ontologySearchService) {
+        this.questProperties = properties;
         this.questDataSource = properties.getDatasource().initializeDataSourceBuilder().build();
         this.ontologySearchService = ontologySearchService;
     }
@@ -61,7 +64,8 @@ public class QuestEndpoint implements IMcpServerEndpoint {
 
     @ToolMapping(name = "execute_sql", title = "执行只读查询",
             description = "执行一条只读查询，不允许多语句、写操作或行锁；"
-                    + "返回 列类型列表、按列名组织的行对象列表，以及以毫秒计的耗时。"
+                    + "返回 列类型列表、按列名组织的行对象列表，以及以毫秒计的耗时；"
+                    + "单次最多返回有限行数，超出部分会被截断，并通过返回的 truncated 字段标记，此时应改用更精确的筛选或聚合以缩小结果集；"
                     + "需要联表时，先通过 search_ontology 获取各表总记录数(rows)与DDL(definition)，行数少的表作驱动表，等值连接优先落在已建索引（主键/唯一/外键）的列上。"
     )
     public SqlQueryResult executeSql(
@@ -69,7 +73,9 @@ public class QuestEndpoint implements IMcpServerEndpoint {
     ) {
         ReadOnlySqlValidator.validate(sql);
 
+        int queryMaxRows = questProperties.getQueryMaxRows();
         JdbcTemplate jdbcTemplate = new JdbcTemplate(questDataSource);
+        jdbcTemplate.setMaxRows(queryMaxRows + 1);
         long startTimeMillis = System.currentTimeMillis();
         return jdbcTemplate.query(sql, resultSet -> {
             ResultSetMetaData metaData = resultSet.getMetaData();
@@ -87,7 +93,12 @@ public class QuestEndpoint implements IMcpServerEndpoint {
             }
 
             List<Map<String, Object>> rows = new ArrayList<>();
+            boolean truncated = false;
             while (resultSet.next()) {
+                if (rows.size() >= queryMaxRows) {
+                    truncated = true;
+                    break;
+                }
                 Map<String, Object> row = new LinkedHashMap<>(columnCount);
                 for (int i = 1; i <= columnCount; i++) {
                     row.put(types.get(i - 1).getName(), resultSet.getObject(i));
@@ -95,7 +106,7 @@ public class QuestEndpoint implements IMcpServerEndpoint {
                 rows.add(row);
             }
             long endTimeMillis = System.currentTimeMillis();
-            return new SqlQueryResult(types, rows, (int) (endTimeMillis - startTimeMillis));
+            return new SqlQueryResult(types, rows, (int) (endTimeMillis - startTimeMillis), truncated);
         });
     }
 
@@ -110,5 +121,6 @@ public class QuestEndpoint implements IMcpServerEndpoint {
         private final List<SqlColumn> types;
         private final List<Map<String, Object>> rows;
         private final int elapsedMs;
+        private final boolean truncated;
     }
 }

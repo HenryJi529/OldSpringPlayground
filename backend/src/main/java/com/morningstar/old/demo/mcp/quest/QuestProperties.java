@@ -15,6 +15,7 @@ public class QuestProperties {
     private OntologyProperties ontology;
     private DataSourceProperties datasource = new DataSourceProperties();
     private int queryMaxRows;
+    private int queryTimeoutMs;
 
     @Data
     public static class OntologyProperties {

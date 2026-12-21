@@ -123,6 +123,7 @@ app:
           self: "${MCP_PUBLIC_KEY}"
   quest:
     query-max-rows: 100
+    query-timeout-ms: 30000
     datasource:
       url: jdbc:mysql://localhost:3306/bank?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false
       username: root

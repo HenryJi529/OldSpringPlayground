@@ -60,13 +60,14 @@ public class QuestEndpoint implements IMcpServerEndpoint {
     }
 
     @ToolMapping(name = "execute_sql", title = "执行只读查询",
-            description = "执行一条只读查询，不允许多语句、写操作或行锁；返回 列类型列表 与 按列名组织的行对象列表。")
+            description = "执行一条只读查询，不允许多语句、写操作或行锁；返回 列类型列表、按列名组织的行对象列表，以及以毫秒计的耗时。")
     public SqlQueryResult executeSql(
             @Param(description = "一条只读查询；重复的结果列名必须使用 AS 设置唯一别名") String sql
     ) {
         ReadOnlySqlValidator.validate(sql);
 
         JdbcTemplate jdbcTemplate = new JdbcTemplate(questDataSource);
+        long startTimeMillis = System.currentTimeMillis();
         return jdbcTemplate.query(sql, resultSet -> {
             ResultSetMetaData metaData = resultSet.getMetaData();
             int columnCount = metaData.getColumnCount();
@@ -90,7 +91,8 @@ public class QuestEndpoint implements IMcpServerEndpoint {
                 }
                 rows.add(row);
             }
-            return new SqlQueryResult(types, rows);
+            long endTimeMillis = System.currentTimeMillis();
+            return new SqlQueryResult(types, rows, (int) (endTimeMillis - startTimeMillis));
         });
     }
 
@@ -104,5 +106,6 @@ public class QuestEndpoint implements IMcpServerEndpoint {
     public static class SqlQueryResult {
         private final List<SqlColumn> types;
         private final List<Map<String, Object>> rows;
+        private final int elapsedMs;
     }
 }

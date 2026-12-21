@@ -353,6 +353,7 @@ class OntologyTest {
         assertBankConceptHierarchy();
         assertBankSemanticDescriptions();
         assertBankSemanticGuidance();
+        assertBankColumnUnits();
     }
 
     /**
@@ -530,6 +531,47 @@ class OntologyTest {
                 .orElseThrow(() -> new AssertionError("Missing enum: account_status"));
         assertThat(accountStatus.getMappings()).containsEntry("open", "正常");
         assertThat(accountStatus.getDescription()).contains("非完整业务全集");
+    }
+
+    /**
+     * 校验字段存储单位：24 个有量纲的列配置了真实存储单位，其余列单位为空串，且全部列单位非 null。
+     * 单位属于物理层（列按什么口径存储），AI 据此换算——例如用户问“万元”时，对存“元”的列除以 10000。
+     */
+    private void assertBankColumnUnits() {
+        Map<String, String> expectedUnits = new HashMap<>();
+        Arrays.asList(
+                "column:accounts.balance", "column:atm_machines.cash_balance",
+                "column:atm_transactions.amount", "column:bill_payments.amount",
+                "column:credit_lines.balance", "column:credit_lines.credit_limit",
+                "column:direct_deposits.amount", "column:investment_assets.purchase_price",
+                "column:loan_payments.amount", "column:loan_payments.interest_paid",
+                "column:loan_payments.principal_paid", "column:loans.amount",
+                "column:mortgages.down_payment", "column:mortgages.property_value",
+                "column:overdraft_protections.protection_limit", "column:pos_transactions.amount",
+                "column:safe_deposit_boxes.annual_fee", "column:standing_orders.amount",
+                "column:transactions.amount", "column:transfers.amount")
+                .forEach(column -> expectedUnits.put(column, "元"));
+        expectedUnits.put("column:credit_lines.interest_rate", "百分数");
+        expectedUnits.put("column:loans.interest_rate", "百分数");
+        expectedUnits.put("column:investment_assets.quantity", "份");
+        expectedUnits.put("column:loans.term_months", "月");
+        assertThat(expectedUnits).hasSize(24);
+
+        Map<String, ColumnNode> columnById = questProperties.getColumns().stream()
+                .collect(Collectors.toMap(ColumnNode::getId, Function.identity()));
+        // 全部列单位非 null，且只使用四种合法单位（缺省为空串）。
+        assertThat(questProperties.getColumns()).allSatisfy(column -> {
+            assertThat(column.getUnit()).isNotNull();
+            assertThat(column.getUnit()).isIn("", "元", "月", "份", "百分数");
+        });
+        // 有单位的列恰好是这 24 个，取值正确；其余列均为空串。
+        Set<String> actualUnitColumns = questProperties.getColumns().stream()
+                .filter(column -> !column.getUnit().isEmpty())
+                .map(ColumnNode::getId)
+                .collect(Collectors.toSet());
+        assertThat(actualUnitColumns).containsExactlyInAnyOrderElementsOf(expectedUnits.keySet());
+        expectedUnits.forEach((columnId, unit) ->
+                assertThat(columnById.get(columnId).getUnit()).isEqualTo(unit));
     }
 
     /** 按 ID 读取属性描述，供少量高价值语义契约断言使用。 */

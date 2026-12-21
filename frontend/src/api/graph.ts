@@ -33,7 +33,7 @@ export interface GraphData {
 }
 
 /**
- * 节点详情：公共字段 + 按子类补充的字段（table→definition/rows，property→unit，enum→mappings）。
+ * 节点详情：公共字段 + 按子类补充的字段（table→definition/rows，column→unit，enum→mappings）。
  * 描述/别名可能为 null（后端未配置时）。
  */
 export interface GraphNodeDetail {

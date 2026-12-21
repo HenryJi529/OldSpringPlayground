@@ -166,9 +166,12 @@ public class Ontology {
     @Getter
     @ToString(callSuper = true)
     public static class ColumnNode extends GraphNode {
+        private final String unit; // 字段存储单位，如 元/月/份/百分数；无单位时为空串
+
         @ConstructorBinding
-        public ColumnNode(String id, String name, String description, List<String> aliases) {
+        public ColumnNode(String id, String name, String description, List<String> aliases, String unit) {
             super(id, NodeType.COLUMN, name, description, aliases);
+            this.unit = unit == null ? "" : unit;
         }
     }
 
@@ -184,12 +187,9 @@ public class Ontology {
     @Getter
     @ToString(callSuper = true)
     public static class PropertyNode extends GraphNode {
-        private final String unit; // 属性的单位说明
-
         @ConstructorBinding
-        public PropertyNode(String id, String name, String description, List<String> aliases, String unit) {
+        public PropertyNode(String id, String name, String description, List<String> aliases) {
             super(id, NodeType.PROPERTY, name, description, aliases);
-            this.unit = unit;
         }
     }
 

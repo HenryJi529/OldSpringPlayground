@@ -1,6 +1,6 @@
 package com.morningstar.old.demo.mcp;
 
-import com.morningstar.old.demo.mcp.quest.Ontology.QuestProperties;
+import com.morningstar.old.demo.mcp.quest.QuestProperties;
 import com.morningstar.old.demo.mcp.quest.OntologySearchResult;
 import com.morningstar.old.demo.mcp.quest.OntologySearchService;
 import com.morningstar.old.demo.mcp.quest.ReadOnlySqlValidator;

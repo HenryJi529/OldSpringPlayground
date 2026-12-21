@@ -1,6 +1,5 @@
 package com.morningstar.old.demo.mcp.quest;
 
-import com.morningstar.old.demo.mcp.quest.Ontology;
 import com.morningstar.old.demo.mcp.quest.Ontology.ConceptNode;
 import com.morningstar.old.demo.mcp.quest.Ontology.ColumnNode;
 import com.morningstar.old.demo.mcp.quest.Ontology.EdgeCfg;
@@ -69,7 +68,7 @@ class OntologyTest {
     }
 
     @Autowired
-    private Ontology.QuestProperties questProperties;
+    private QuestProperties questProperties;
 
     @Autowired
     private Ontology ontology;
@@ -81,17 +80,17 @@ class OntologyTest {
     @Test
     void validateOntologyAssembly() {
         List<GraphNode> configuredNodes = new ArrayList<>();
-        configuredNodes.addAll(questProperties.getTables());
-        configuredNodes.addAll(questProperties.getColumns());
-        configuredNodes.addAll(questProperties.getConcepts());
-        configuredNodes.addAll(questProperties.getProperties());
-        configuredNodes.addAll(questProperties.getEnums());
+        configuredNodes.addAll(questProperties.getOntology().getTables());
+        configuredNodes.addAll(questProperties.getOntology().getColumns());
+        configuredNodes.addAll(questProperties.getOntology().getConcepts());
+        configuredNodes.addAll(questProperties.getOntology().getProperties());
+        configuredNodes.addAll(questProperties.getOntology().getEnums());
 
-        assertThat(ontology.getTables()).containsExactlyInAnyOrderElementsOf(questProperties.getTables());
-        assertThat(ontology.getColumns()).containsExactlyInAnyOrderElementsOf(questProperties.getColumns());
-        assertThat(ontology.getConcepts()).containsExactlyInAnyOrderElementsOf(questProperties.getConcepts());
-        assertThat(ontology.getProperties()).containsExactlyInAnyOrderElementsOf(questProperties.getProperties());
-        assertThat(ontology.getEnums()).containsExactlyInAnyOrderElementsOf(questProperties.getEnums());
+        assertThat(ontology.getTables()).containsExactlyInAnyOrderElementsOf(questProperties.getOntology().getTables());
+        assertThat(ontology.getColumns()).containsExactlyInAnyOrderElementsOf(questProperties.getOntology().getColumns());
+        assertThat(ontology.getConcepts()).containsExactlyInAnyOrderElementsOf(questProperties.getOntology().getConcepts());
+        assertThat(ontology.getProperties()).containsExactlyInAnyOrderElementsOf(questProperties.getOntology().getProperties());
+        assertThat(ontology.getEnums()).containsExactlyInAnyOrderElementsOf(questProperties.getOntology().getEnums());
         assertThat(ontology.getNodeById()).hasSize(configuredNodes.size());
         Map<String, GraphNode> graphNodeById = ontology.getGraph().vertexSet().stream()
                 .collect(Collectors.toMap(GraphNode::getId, Function.identity()));
@@ -101,7 +100,7 @@ class OntologyTest {
         });
         assertThat(ontology.getGraph().vertexSet()).hasSize(configuredNodes.size())
                 .containsExactlyInAnyOrderElementsOf(ontology.getNodeById().values());
-        assertThat(ontology.getGraph().edgeSet()).hasSize(questProperties.getEdges().size());
+        assertThat(ontology.getGraph().edgeSet()).hasSize(questProperties.getOntology().getEdges().size());
 
         assertThatThrownBy(() -> ontology.getTables().clear())
                 .isInstanceOf(UnsupportedOperationException.class);
@@ -129,14 +128,14 @@ class OntologyTest {
         Graph<GraphNode, GraphEdge> graph = ontology.getGraph();
 
         List<GraphNode> configuredNodes = new ArrayList<>();
-        configuredNodes.addAll(questProperties.getTables());
-        configuredNodes.addAll(questProperties.getColumns());
-        configuredNodes.addAll(questProperties.getConcepts());
-        configuredNodes.addAll(questProperties.getProperties());
-        configuredNodes.addAll(questProperties.getEnums());
+        configuredNodes.addAll(questProperties.getOntology().getTables());
+        configuredNodes.addAll(questProperties.getOntology().getColumns());
+        configuredNodes.addAll(questProperties.getOntology().getConcepts());
+        configuredNodes.addAll(questProperties.getOntology().getProperties());
+        configuredNodes.addAll(questProperties.getOntology().getEnums());
         assertThat(configuredNodes).extracting(GraphNode::getId).doesNotHaveDuplicates();
         // SimpleDirectedGraph 不允许同一对端点之间存在平行边，即使 EdgeType 不同。
-        assertThat(questProperties.getEdges())
+        assertThat(questProperties.getOntology().getEdges())
                 .extracting(edge -> edge.getFrom() + "->" + edge.getTo())
                 .doesNotHaveDuplicates();
         assertThat(graph.edgeSet()).allSatisfy(edge -> {
@@ -225,20 +224,20 @@ class OntologyTest {
     @Test
     void validateBankDataset() {
         // 1. 配置规模：锁定当前快照的节点和边数量。
-        assertThat(questProperties.getTables()).hasSize(33);
-        assertThat(questProperties.getColumns()).hasSize(192);
-        assertThat(questProperties.getConcepts()).hasSize(39);
-        assertThat(questProperties.getProperties()).hasSize(141);
-        assertThat(questProperties.getEnums()).hasSize(24);
-        assertThat(questProperties.getEdges()).hasSize(654);
+        assertThat(questProperties.getOntology().getTables()).hasSize(33);
+        assertThat(questProperties.getOntology().getColumns()).hasSize(192);
+        assertThat(questProperties.getOntology().getConcepts()).hasSize(39);
+        assertThat(questProperties.getOntology().getProperties()).hasSize(141);
+        assertThat(questProperties.getOntology().getEnums()).hasSize(24);
+        assertThat(questProperties.getOntology().getEdges()).hasSize(654);
 
         // 2. 当前数据集的节点名称包含中文且不混入英文字母，并且每个节点都有说明。
         List<GraphNode> nodes = new ArrayList<>();
-        nodes.addAll(questProperties.getTables());
-        nodes.addAll(questProperties.getColumns());
-        nodes.addAll(questProperties.getConcepts());
-        nodes.addAll(questProperties.getProperties());
-        nodes.addAll(questProperties.getEnums());
+        nodes.addAll(questProperties.getOntology().getTables());
+        nodes.addAll(questProperties.getOntology().getColumns());
+        nodes.addAll(questProperties.getOntology().getConcepts());
+        nodes.addAll(questProperties.getOntology().getProperties());
+        nodes.addAll(questProperties.getOntology().getEnums());
         assertThat(nodes).allSatisfy(node -> {
             assertThat(node.getName()).isNotBlank()
                     .matches(".*[\\u4e00-\\u9fff].*")
@@ -252,52 +251,52 @@ class OntologyTest {
         assertThat(nodeMap).hasSize(429);
 
         // 3. 各类节点的格式：表还要有非空行数和重建定义，枚举至少要有一个码值。
-        assertThat(questProperties.getTables()).allSatisfy(table -> {
+        assertThat(questProperties.getOntology().getTables()).allSatisfy(table -> {
             String tableName = table.getId().substring("table:".length());
             assertThat(table.getId()).matches("table:[a-z][a-z0-9_]*");
             assertThat(table.getRows()).isNotNull().isGreaterThanOrEqualTo(0);
             assertThat(table.getDefinition())
                     .contains("CREATE TABLE " + tableName + " (", "元数据重建");
         });
-        assertThat(questProperties.getColumns()).allSatisfy(column ->
+        assertThat(questProperties.getOntology().getColumns()).allSatisfy(column ->
                 assertThat(column.getId()).matches("column:[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*"));
-        assertThat(questProperties.getConcepts()).allSatisfy(concept ->
+        assertThat(questProperties.getOntology().getConcepts()).allSatisfy(concept ->
                 assertThat(concept.getId()).matches("concept:[a-z][a-z0-9_]*"));
-        assertThat(questProperties.getProperties()).allSatisfy(property ->
+        assertThat(questProperties.getOntology().getProperties()).allSatisfy(property ->
                 assertThat(property.getId()).matches("property:[a-z][a-z0-9_]*"));
         // 名称和别名共同作为问数召回入口，属性标签全局不重复。
         List<String> propertyLabels = new ArrayList<>();
-        questProperties.getProperties().forEach(property -> {
+        questProperties.getOntology().getProperties().forEach(property -> {
             propertyLabels.add(property.getName());
             if (property.getAliases() != null) {
                 propertyLabels.addAll(property.getAliases());
             }
         });
         assertThat(propertyLabels).doesNotHaveDuplicates();
-        assertThat(questProperties.getProperties())
+        assertThat(questProperties.getOntology().getProperties())
                 .extracting(PropertyNode::getId)
                 .doesNotContain("property:cards_cvv", "property:cards_pin_hash",
                         "property:kyc_document_number", "property:safe_deposit_box_number");
-        assertThat(questProperties.getProperties())
+        assertThat(questProperties.getOntology().getProperties())
                 .filteredOn(property -> property.getId().endsWith("_internal_id"))
                 .hasSize(33)
                 .allSatisfy(property -> assertThat(property.getName()).endsWith("内部标识"));
-        assertThat(questProperties.getEnums()).allSatisfy(enumNode -> {
+        assertThat(questProperties.getOntology().getEnums()).allSatisfy(enumNode -> {
             assertThat(enumNode.getId()).matches("enum:[a-z][a-z0-9_]*");
             assertThat(enumNode.getMappings()).isNotEmpty();
             assertThat(enumNode.getDescription()).contains("非完整业务全集");
         });
 
         // 4. 当前 bank 快照的边类型数量。
-        assertThat(questProperties.getEdges()).filteredOn(edge -> edge.getType() == EdgeType.HAS_COLUMN).hasSize(192);
-        assertThat(questProperties.getEdges()).filteredOn(edge -> edge.getType() == EdgeType.USE_ENUM).hasSize(25);
-        assertThat(questProperties.getEdges()).filteredOn(edge -> edge.getType() == EdgeType.HAS_PROPERTY).hasSize(193);
-        assertThat(questProperties.getEdges()).filteredOn(edge -> edge.getType() == EdgeType.REALIZES).hasSize(33);
-        assertThat(questProperties.getEdges()).filteredOn(edge -> edge.getType() == EdgeType.MAPS_TO).hasSize(196);
-        assertThat(questProperties.getEdges()).filteredOn(edge -> edge.getType() == EdgeType.IS_A).hasSize(15);
+        assertThat(questProperties.getOntology().getEdges()).filteredOn(edge -> edge.getType() == EdgeType.HAS_COLUMN).hasSize(192);
+        assertThat(questProperties.getOntology().getEdges()).filteredOn(edge -> edge.getType() == EdgeType.USE_ENUM).hasSize(25);
+        assertThat(questProperties.getOntology().getEdges()).filteredOn(edge -> edge.getType() == EdgeType.HAS_PROPERTY).hasSize(193);
+        assertThat(questProperties.getOntology().getEdges()).filteredOn(edge -> edge.getType() == EdgeType.REALIZES).hasSize(33);
+        assertThat(questProperties.getOntology().getEdges()).filteredOn(edge -> edge.getType() == EdgeType.MAPS_TO).hasSize(196);
+        assertThat(questProperties.getOntology().getEdges()).filteredOn(edge -> edge.getType() == EdgeType.IS_A).hasSize(15);
 
         // 5. 当前快照中，每个字段都出现在所属表的 DDL 中；映射数量符合安全字段和角色字段约定。
-        for (ColumnNode column : questProperties.getColumns()) {
+        for (ColumnNode column : questProperties.getOntology().getColumns()) {
             String physicalName = column.getId().substring("column:".length());
             String tableId = "table:" + physicalName.substring(0, physicalName.lastIndexOf('.'));
             String physicalColumn = physicalName.substring(physicalName.lastIndexOf('.') + 1);
@@ -307,13 +306,13 @@ class OntologyTest {
             // 无查询语义的字段不映射属性；六个账户角色字段同时映射通用身份和角色，其余字段单映射。
             int expectedMappings = NON_QUERYABLE_COLUMNS.contains(column.getId()) ? 0
                     : ACCOUNT_ROLE_PROPERTIES.containsKey(column.getId()) ? 2 : 1;
-            assertThat(questProperties.getEdges()).filteredOn(edge -> edge.getType() == EdgeType.MAPS_TO)
+            assertThat(questProperties.getOntology().getEdges()).filteredOn(edge -> edge.getType() == EdgeType.MAPS_TO)
                     .filteredOn(edge -> edge.getFrom().equals(column.getId()))
                     .hasSize(expectedMappings);
         }
 
         // 当前 bank 每张表的主键都映射到该表 Concept 对应的内部身份属性。
-        questProperties.getTables().forEach(table -> {
+        questProperties.getOntology().getTables().forEach(table -> {
             String conceptId = onlyTarget(table.getId(), EdgeType.REALIZES);
             String tableName = table.getId().substring("table:".length());
             String internalPropertyId = "property:" + conceptId.substring("concept:".length()) + "_internal_id";
@@ -335,13 +334,13 @@ class OntologyTest {
                 "column:pos_terminals.status", "column:safe_deposit_boxes.size",
                 "column:safe_deposit_boxes.status", "column:standing_orders.frequency",
                 "column:support_messages.sender_type", "column:transactions.type"));
-        Set<String> actualEnumColumns = questProperties.getEdges().stream()
+        Set<String> actualEnumColumns = questProperties.getOntology().getEdges().stream()
                 .filter(edge -> edge.getType() == EdgeType.USE_ENUM)
                 .map(EdgeCfg::getFrom)
                 .collect(Collectors.toSet());
         assertThat(actualEnumColumns).isEqualTo(expectedEnumColumns);
         // 基准币种和目标币种共享同一套枚举，且 enum:currency 只有这两个来源字段。
-        assertThat(questProperties.getEdges().stream()
+        assertThat(questProperties.getOntology().getEdges().stream()
                 .filter(edge -> edge.getType() == EdgeType.USE_ENUM)
                 .filter(edge -> edge.getTo().equals("enum:currency"))
                 .map(EdgeCfg::getFrom)
@@ -407,7 +406,7 @@ class OntologyTest {
             String physicalName = columnId.substring("column:".length());
             String tableId = "table:" + physicalName.substring(0, physicalName.lastIndexOf('.'));
             String conceptId = onlyTarget(tableId, EdgeType.REALIZES);
-            assertThat(questProperties.getEdges())
+            assertThat(questProperties.getOntology().getEdges())
                     .filteredOn(edge -> edge.getType() == EdgeType.HAS_PROPERTY)
                     .filteredOn(edge -> edge.getTo().equals(rolePropertyId))
                     .extracting(EdgeCfg::getFrom)
@@ -415,7 +414,7 @@ class OntologyTest {
         });
         for (String table : Arrays.asList("transfers", "standing_orders", "overdraft_protections")) {
             String conceptId = onlyTarget("table:" + table, EdgeType.REALIZES);
-            assertThat(questProperties.getEdges())
+            assertThat(questProperties.getOntology().getEdges())
                     .filteredOn(edge -> edge.getType() == EdgeType.HAS_PROPERTY)
                     .filteredOn(edge -> edge.getFrom().equals(conceptId))
                     .filteredOn(edge -> edge.getTo().equals("property:account_internal_id"))
@@ -435,9 +434,9 @@ class OntologyTest {
                 assertThat(onlyTarget(columnId, EdgeType.MAPS_TO)).isEqualTo(propertyId));
 
         // Column 与业务属性使用同一语义名称；角色列对齐角色属性，安全字段明确不参与问数。
-        Map<String, PropertyNode> propertyById = questProperties.getProperties().stream()
+        Map<String, PropertyNode> propertyById = questProperties.getOntology().getProperties().stream()
                 .collect(Collectors.toMap(PropertyNode::getId, Function.identity()));
-        for (ColumnNode column : questProperties.getColumns()) {
+        for (ColumnNode column : questProperties.getOntology().getColumns()) {
             if (NON_QUERYABLE_COLUMNS.contains(column.getId())) {
                 assertThat(column.getDescription()).contains("不参与业务查询语义建模");
                 continue;
@@ -490,7 +489,7 @@ class OntologyTest {
      */
     private void assertBankConceptHierarchy() {
         assertThat(CONCEPT_PARENTS).hasSize(15);
-        assertThat(questProperties.getConcepts())
+        assertThat(questProperties.getOntology().getConcepts())
                 .extracting(GraphNode::getId)
                 .containsAll(ABSTRACT_CONCEPTS);
         assertThat(ABSTRACT_CONCEPTS)
@@ -504,11 +503,11 @@ class OntologyTest {
      * 来源字段和码值分别通过图边及 EnumNode 获取，避免子图上下文重复膨胀。
      */
     private void assertBankSemanticDescriptions() {
-        assertThat(questProperties.getProperties()).allSatisfy(property ->
+        assertThat(questProperties.getOntology().getProperties()).allSatisfy(property ->
                 assertThat(property.getDescription())
                         .endsWith("。")
                         .doesNotContain("来源字段：", "已观测取值", "不依赖物理外键"));
-        assertThat(questProperties.getColumns()).allSatisfy(column ->
+        assertThat(questProperties.getOntology().getColumns()).allSatisfy(column ->
                 assertThat(column.getDescription()).doesNotContain("码值见关联枚举"));
     }
 
@@ -525,7 +524,7 @@ class OntologyTest {
         assertThat(propertyDescription("property:transaction_amount"))
                 .contains("跨表汇总前必须确认", "重复记录");
 
-        EnumNode accountStatus = questProperties.getEnums().stream()
+        EnumNode accountStatus = questProperties.getOntology().getEnums().stream()
                 .filter(enumNode -> enumNode.getId().equals("enum:account_status"))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Missing enum: account_status"));
@@ -557,15 +556,15 @@ class OntologyTest {
         expectedUnits.put("column:loans.term_months", "月");
         assertThat(expectedUnits).hasSize(24);
 
-        Map<String, ColumnNode> columnById = questProperties.getColumns().stream()
+        Map<String, ColumnNode> columnById = questProperties.getOntology().getColumns().stream()
                 .collect(Collectors.toMap(ColumnNode::getId, Function.identity()));
         // 全部列单位非 null，且只使用四种合法单位（缺省为空串）。
-        assertThat(questProperties.getColumns()).allSatisfy(column -> {
+        assertThat(questProperties.getOntology().getColumns()).allSatisfy(column -> {
             assertThat(column.getUnit()).isNotNull();
             assertThat(column.getUnit()).isIn("", "元", "月", "份", "百分数");
         });
         // 有单位的列恰好是这 24 个，取值正确；其余列均为空串。
-        Set<String> actualUnitColumns = questProperties.getColumns().stream()
+        Set<String> actualUnitColumns = questProperties.getOntology().getColumns().stream()
                 .filter(column -> !column.getUnit().isEmpty())
                 .map(ColumnNode::getId)
                 .collect(Collectors.toSet());
@@ -576,7 +575,7 @@ class OntologyTest {
 
     /** 按 ID 读取属性描述，供少量高价值语义契约断言使用。 */
     private String propertyDescription(String propertyId) {
-        return questProperties.getProperties().stream()
+        return questProperties.getOntology().getProperties().stream()
                 .filter(property -> property.getId().equals(propertyId))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Missing property: " + propertyId))
@@ -585,7 +584,7 @@ class OntologyTest {
 
     /** 获取指定节点在指定类型边上的全部目标，用于 MAPS_TO 等多值关系。 */
     private Set<String> targets(String sourceId, EdgeType type) {
-        return questProperties.getEdges().stream()
+        return questProperties.getOntology().getEdges().stream()
                 .filter(edge -> edge.getType() == type)
                 .filter(edge -> edge.getFrom().equals(sourceId))
                 .map(EdgeCfg::getTo)
@@ -594,7 +593,7 @@ class OntologyTest {
 
     /** 获取指定节点在指定类型边上的唯一目标，数量不唯一时立即失败。 */
     private String onlyTarget(String sourceId, EdgeType type) {
-        List<String> targets = questProperties.getEdges().stream()
+        List<String> targets = questProperties.getOntology().getEdges().stream()
                 .filter(edge -> edge.getType() == type)
                 .filter(edge -> edge.getFrom().equals(sourceId))
                 .map(EdgeCfg::getTo)
@@ -610,7 +609,7 @@ class OntologyTest {
 
     /** 查找映射到指定属性的全部字段。 */
     private Set<String> sourcesMappingTo(String propertyId) {
-        return questProperties.getEdges().stream()
+        return questProperties.getOntology().getEdges().stream()
                 .filter(edge -> edge.getType() == EdgeType.MAPS_TO)
                 .filter(edge -> edge.getTo().equals(propertyId))
                 .map(EdgeCfg::getFrom)

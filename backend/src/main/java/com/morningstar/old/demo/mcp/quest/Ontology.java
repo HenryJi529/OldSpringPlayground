@@ -7,10 +7,7 @@ import org.jgrapht.graph.AsUnmodifiableGraph;
 import org.jgrapht.graph.DefaultEdge;
 import org.jgrapht.graph.SimpleDirectedGraph;
 import org.noear.solon.annotation.Param;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceProperties;
-import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.ConstructorBinding;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
@@ -27,7 +24,6 @@ import java.util.Set;
 @Getter
 @ToString
 @Component
-@EnableConfigurationProperties(Ontology.QuestProperties.class)
 public class Ontology {
 
     @Getter(AccessLevel.NONE)
@@ -52,11 +48,11 @@ public class Ontology {
     @PostConstruct
     public void create() {
         List<GraphNode> nodes = new ArrayList<>();
-        nodes.addAll(questProperties.getTables());
-        nodes.addAll(questProperties.getColumns());
-        nodes.addAll(questProperties.getConcepts());
-        nodes.addAll(questProperties.getProperties());
-        nodes.addAll(questProperties.getEnums());
+        nodes.addAll(questProperties.getOntology().getTables());
+        nodes.addAll(questProperties.getOntology().getColumns());
+        nodes.addAll(questProperties.getOntology().getConcepts());
+        nodes.addAll(questProperties.getOntology().getProperties());
+        nodes.addAll(questProperties.getOntology().getEnums());
 
         Map<String, GraphNode> nodeById = new LinkedHashMap<>();
         for (GraphNode node : nodes) {
@@ -74,7 +70,7 @@ public class Ontology {
             }
         }
 
-        for (EdgeCfg edgeCfg : questProperties.getEdges()) {
+        for (EdgeCfg edgeCfg : questProperties.getOntology().getEdges()) {
             GraphNode from = nodeById.get(edgeCfg.getFrom());
             GraphNode to = nodeById.get(edgeCfg.getTo());
             if (from == null || to == null) {
@@ -89,11 +85,11 @@ public class Ontology {
             }
         }
 
-        this.tables = Collections.unmodifiableSet(new LinkedHashSet<>(questProperties.getTables()));
-        this.columns = Collections.unmodifiableSet(new LinkedHashSet<>(questProperties.getColumns()));
-        this.concepts = Collections.unmodifiableSet(new LinkedHashSet<>(questProperties.getConcepts()));
-        this.properties = Collections.unmodifiableSet(new LinkedHashSet<>(questProperties.getProperties()));
-        this.enums = Collections.unmodifiableSet(new LinkedHashSet<>(questProperties.getEnums()));
+        this.tables = Collections.unmodifiableSet(new LinkedHashSet<>(questProperties.getOntology().getTables()));
+        this.columns = Collections.unmodifiableSet(new LinkedHashSet<>(questProperties.getOntology().getColumns()));
+        this.concepts = Collections.unmodifiableSet(new LinkedHashSet<>(questProperties.getOntology().getConcepts()));
+        this.properties = Collections.unmodifiableSet(new LinkedHashSet<>(questProperties.getOntology().getProperties()));
+        this.enums = Collections.unmodifiableSet(new LinkedHashSet<>(questProperties.getOntology().getEnums()));
         this.nodeById = Collections.unmodifiableMap(nodeById);
         this.graph = new AsUnmodifiableGraph<>(graph);
         log.info("Ontology initialized: {} nodes, {} edges",
@@ -226,18 +222,5 @@ public class Ontology {
         private String from;
         private String to;
         private EdgeType type;
-    }
-
-    /** 对应 application.yml 中 app.quest 段：节点配置由 Spring 直接绑定成图节点对象。 */
-    @Data
-    @ConfigurationProperties(prefix = "app.quest")
-    public static class QuestProperties {
-        private DataSourceProperties datasource = new DataSourceProperties();
-        private List<TableNode> tables = new ArrayList<>();
-        private List<ColumnNode> columns = new ArrayList<>();
-        private List<ConceptNode> concepts = new ArrayList<>();
-        private List<PropertyNode> properties = new ArrayList<>();
-        private List<EnumNode> enums = new ArrayList<>();
-        private List<EdgeCfg> edges = new ArrayList<>();
     }
 }

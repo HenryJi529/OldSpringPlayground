@@ -57,3 +57,17 @@ export function fetchGraph(): Promise<GraphData> {
 export function fetchNodeDetail(id: string): Promise<GraphNodeDetail> {
   return request<GraphNodeDetail>(`/demo/quest/node?id=${encodeURIComponent(id)}`)
 }
+
+/** GET /demo/quest/search 的 data：命中的四类节点 ID 与未命中关键词 */
+export interface SearchIds {
+  conceptIds: string[]
+  propertyIds: string[]
+  tableIds: string[]
+  columnIds: string[]
+  unmatchedKeywords: string[]
+}
+
+/** 搜索本体子图：逗号分隔关键词 + topK（1~4），返回命中节点 ID 集合 */
+export function fetchSearch(keywords: string, topK: number): Promise<SearchIds> {
+  return request<SearchIds>(`/demo/quest/search?keywords=${encodeURIComponent(keywords)}&topK=${topK}`)
+}

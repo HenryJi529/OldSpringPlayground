@@ -29,6 +29,35 @@
       </div>
     </header>
 
+    <div class="graph-search">
+      <span class="search-field-label">关键词</span>
+      <a-input
+        v-model:value="searchKeywords"
+        class="search-keywords"
+        placeholder="逗号分隔，如：客户号,贷款号"
+        aria-label="关键词，逗号分隔，如：客户号,贷款号"
+        allow-clear
+        :status="searchError ? 'error' : undefined"
+        @change="onSearchInputChange"
+        @pressEnter="onSearch"
+      />
+      <span class="search-field-label">模糊匹配个数</span>
+      <a-input-number
+        v-model:value="searchTopK"
+        class="search-topk"
+        :min="1"
+        :max="4"
+        :precision="0"
+        aria-label="topK，每关键词最多模糊匹配数量，1 到 4"
+      />
+      <a-button type="primary" size="small" :loading="searchPhase === 'searching'" :disabled="!graphReady || searchPhase !== 'idle'" @click="onSearch">
+        搜索
+      </a-button>
+      <a-button size="small" :disabled="!searchActive" @click="onResetSearch">重置</a-button>
+      <span v-if="searchError" class="search-message search-error" role="alert">{{ searchError }}</span>
+      <span v-else-if="searchHint" class="search-message search-hint">{{ searchHint }}</span>
+    </div>
+
     <main class="graph-body">
       <div class="graph-canvas-wrap">
         <div
@@ -48,6 +77,10 @@
               <a-button type="primary" @click="onRetry">重试</a-button>
             </template>
           </a-result>
+        </div>
+        <div v-if="searchPhase !== 'idle'" class="graph-searching-badge" role="status" aria-live="polite">
+          <a-spin size="small" />
+          <span>{{ searchPhase === 'searching' ? '正在搜索…' : '正在更新图…' }}</span>
         </div>
       </div>
 
@@ -145,7 +178,7 @@ import { useRouter } from 'vue-router'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import { Graph } from '@antv/g6'
 import type { IElementEvent, NodeData, State } from '@antv/g6'
-import { fetchGraph, fetchNodeDetail } from '../api/graph'
+import { fetchGraph, fetchNodeDetail, fetchSearch } from '../api/graph'
 import type { EdgeType, GraphData, GraphNodeDetail, GraphNodeSummary, NodeType } from '../api/graph'
 
 const router = useRouter()
@@ -162,6 +195,14 @@ const expandedTables = ref<string[]>([])
 // 表总数，用于「全部展开」按钮的禁用判断。
 const tableCount = ref(0)
 
+// 搜索调试：关键词、topK、加载态、错误与提示、是否有生效的搜索结果。
+const searchKeywords = ref('')
+const searchTopK = ref<number | null>(2)
+const searchPhase = ref<'idle' | 'searching' | 'rendering'>('idle')
+const searchError = ref('')
+const searchHint = ref('')
+const searchActive = ref(false)
+
 // G6 实例与完整图数据不进响应式，避免 Vue 深度代理内部对象；生命周期手动管理。
 let graph: Graph | null = null
 let fullData: GraphData | null = null
@@ -169,6 +210,9 @@ let nodeById = new Map<string, GraphNodeSummary>()
 // 跟踪最近一次布局，关联聚焦必须等布局停止，否则目标会再次移动。
 let renderTask: Promise<boolean> = Promise.resolve(false)
 let focusSeq = 0
+// 当前搜索命中的节点 ID 集合与搜索前折叠快照（不进响应式，避免 Vue 深代理）。
+let matchedIds = new Set<string>()
+let expandedBeforeSearch: string[] = []
 
 // 当前渲染使用的节点基准直径/文字大小，随展示节点数动态调整；不进响应式，避免触发 Vue 重渲染。
 let baseNodeSize = 26
@@ -290,6 +334,7 @@ function initGraph(data: GraphData) {
       },
       state: {
         selected: { stroke: '#1677ff', lineWidth: 3 },
+        dimmed: { fill: '#e3e7ec', labelFill: '#b0b6be', lineWidth: 1 },
       },
     },
     edge: {
@@ -324,6 +369,7 @@ function initGraph(data: GraphData) {
 
 function onFitView() {
   focusSeq++
+  searchPhase.value = 'idle'
   graph?.fitView()
 }
 
@@ -405,19 +451,140 @@ function applyData(data: GraphData): Promise<boolean> {
   return task
 }
 
+/** 用可见子图重渲染，并在存在生效搜索时重放灰显，避免手动展开/折叠后高亮静默消失。 */
+async function rerenderView(next: string[]) {
+  if (!fullData) return false
+  const ok = await applyData(visibleData(fullData, new Set(next)))
+  if (ok && searchActive.value) await applySearchDim()
+  return ok
+}
+
+/** 对当前可见节点应用灰显：命中节点保持原色，其余节点追加 dimmed 状态。 */
+async function applySearchDim() {
+  const instance = graph
+  if (!instance || !fullData) return
+  const view = visibleData(fullData, new Set(expandedTables.value))
+  const states: Record<string, State[]> = {}
+  for (const node of view.nodes) {
+    const current = instance.getElementState(node.id).filter((state) => state !== 'dimmed')
+    states[node.id] = matchedIds.has(node.id) ? current : [...current, 'dimmed']
+  }
+  await instance.setElementState(states, false)
+}
+
+/** 清除所有节点的 dimmed 状态（重置或兜底清理时用）。 */
+async function clearSearchDim() {
+  const instance = graph
+  if (!instance) return
+  const states: Record<string, State[]> = {}
+  for (const node of instance.getElementDataByState('node', 'dimmed')) {
+    states[node.id] = instance.getElementState(node.id).filter((state) => state !== 'dimmed')
+  }
+  if (Object.keys(states).length) await instance.setElementState(states, false)
+}
+
+interface SearchInput {
+  keywords: string[]
+  topK: number
+}
+
+/** 校验关键词（严格逗号分隔，每项非空）与 topK；通过返回解析结果，否则写入错误提示并返回 null。 */
+function validateSearchInput(): SearchInput | null {
+  const raw = searchKeywords.value.trim()
+  if (!raw) {
+    searchError.value = '请输入至少一个关键词'
+    return null
+  }
+  const parts = raw.split(/[,，]/)
+  if (parts.some((part) => part.trim() === '')) {
+    searchError.value = '关键词需以逗号分隔，且每项不能为空'
+    return null
+  }
+  const topK = searchTopK.value
+  if (typeof topK !== 'number' || !Number.isInteger(topK) || topK < 1 || topK > 4) {
+    searchError.value = 'topK 需为 1～4 的整数'
+    return null
+  }
+  return { keywords: parts.map((part) => part.trim()), topK }
+}
+
+function onSearchInputChange() {
+  searchError.value = ''
+  searchHint.value = ''
+}
+
+async function onSearch() {
+  const input = validateSearchInput()
+  if (!input) return
+  searchError.value = ''
+  searchHint.value = ''
+  searchPhase.value = 'searching'
+  const mySeq = ++focusSeq
+  try {
+    const res = await fetchSearch(input.keywords.join(','), input.topK)
+    if (mySeq !== focusSeq || !graph || !fullData) return
+    searchPhase.value = 'rendering'
+    matchedIds = new Set([...res.conceptIds, ...res.propertyIds, ...res.tableIds, ...res.columnIds])
+    if (!searchActive.value) expandedBeforeSearch = [...expandedTables.value]
+
+    // 自动展开命中表（用户已确认），随后重渲染，再应用灰显（setData 会清空旧状态）。
+    // 二次搜索回退到搜索前折叠基线再展开本次命中表（替换而非累加），避免旧结果残留。
+    const next = [...new Set([...expandedBeforeSearch, ...res.tableIds])]
+    if (next.join(',') !== expandedTables.value.join(',')) {
+      expandedTables.value = next
+      const ok = await applyData(visibleData(fullData, new Set(next)))
+      if (!ok || mySeq !== focusSeq || !graph) return
+    }
+
+    await applySearchDim()
+    searchActive.value = true
+    if (res.unmatchedKeywords.length) searchHint.value = `未命中：${res.unmatchedKeywords.join('、')}`
+  } catch (e) {
+    if (mySeq === focusSeq) searchError.value = (e as Error).message || '搜索失败'
+  } finally {
+    if (mySeq === focusSeq) searchPhase.value = 'idle'
+  }
+}
+
+async function onResetSearch() {
+  focusSeq++
+  searchPhase.value = 'idle'
+  searchError.value = ''
+  searchHint.value = ''
+  searchKeywords.value = ''
+  searchTopK.value = 2
+  matchedIds = new Set()
+
+  if (graph && fullData) {
+    const prev = expandedBeforeSearch.filter((id) => fullData!.nodes.some((node) => node.id === id))
+    if (prev.join(',') !== expandedTables.value.join(',')) {
+      expandedTables.value = prev
+      const ok = await applyData(visibleData(fullData, new Set(prev)))
+      if (!ok || !graph) {
+        searchActive.value = false
+        return
+      }
+    }
+    await clearSearchDim()
+  }
+  searchActive.value = false
+}
+
 function onCollapseAll() {
   if (!graph || !fullData) return
   focusSeq++
+  searchPhase.value = 'idle'
   expandedTables.value = []
-  applyData(visibleData(fullData, new Set()))
+  rerenderView([])
 }
 
 function onExpandAll() {
   if (!graph || !fullData) return
   focusSeq++
+  searchPhase.value = 'idle'
   const all = fullData.nodes.filter((node) => node.type === 'TABLE').map((node) => node.id)
   expandedTables.value = all
-  applyData(visibleData(fullData, new Set(all)))
+  rerenderView(all)
 }
 
 function onNodeClick(id: string) {
@@ -428,7 +595,7 @@ function onNodeClick(id: string) {
       ? expandedTables.value.filter((t) => t !== id)
       : [...expandedTables.value, id]
     expandedTables.value = next
-    applyData(visibleData(fullData, new Set(next)))
+    rerenderView(next)
   }
   openDetail(id)
 }
@@ -485,7 +652,7 @@ async function onRelationNodeClick(id: string) {
       ? expandedTables.value
       : [...expandedTables.value, tableId]
     expandedTables.value = next
-    applyData(visibleData(fullData, new Set(next)))
+    rerenderView(next)
   }
 
   // 若等待期间又触发了新渲染，继续等待最新一次，避免布局在聚焦后再次移动目标。
@@ -516,6 +683,13 @@ function onRetry() {
   error.value = ''
   loading.value = true
   expandedTables.value = []
+  searchActive.value = false
+  matchedIds = new Set()
+  expandedBeforeSearch = []
+  searchError.value = ''
+  searchHint.value = ''
+  searchKeywords.value = ''
+  searchTopK.value = 2
   fetchGraph()
     .then((data) => {
       // 重建前先销毁旧实例，避免同一容器挂多个 canvas。
@@ -535,6 +709,8 @@ function onRetry() {
 onBeforeUnmount(() => {
   seq++
   focusSeq++
+  searchActive.value = false
+  matchedIds = new Set()
   graph?.destroy()
   graph = null
 })
@@ -663,6 +839,46 @@ async function openDetail(id: string) {
   box-shadow: none;
 }
 
+.graph-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 8px 20px;
+  border-bottom: 1px solid #e8ebef;
+  background: #fff;
+}
+
+.graph-search .search-keywords {
+  width: 320px;
+  max-width: 46vw;
+}
+
+.graph-search .search-topk {
+  width: 120px;
+}
+
+.graph-search .search-field-label {
+  margin-right: -4px;
+  color: #595959;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.search-message {
+  min-width: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.search-error {
+  color: #cf1322;
+}
+
+.search-hint {
+  color: #d48806;
+}
+
 .graph-legend {
   display: flex;
   align-items: center;
@@ -717,6 +933,31 @@ async function openDetail(id: string) {
   padding: 24px;
   background: #f7f7f8;
   text-align: center;
+}
+
+.graph-searching-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  font-size: 12px;
+  line-height: 1;
+  color: #595959;
+  pointer-events: none;
+}
+
+/* antd 的 Spin 容器带 line-height，图标会随 inline-block 基线偏高；转成 flex 让圆点与文本真正垂直居中。 */
+.graph-searching-badge :deep(.ant-spin) {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
 }
 
 .overlay-text {
@@ -1046,6 +1287,16 @@ async function openDetail(id: string) {
     flex-wrap: wrap;
     justify-content: flex-start;
     gap: 8px 12px;
+  }
+
+  .graph-search {
+    flex-wrap: wrap;
+    padding: 8px 16px;
+  }
+
+  .graph-search .search-keywords {
+    flex: 1 1 100%;
+    max-width: none;
   }
 
   .graph-legend {

@@ -164,40 +164,36 @@ public class OntologySearchService {
         }
 
         return new PhysicalSubgraph(selectedTables, selectedColumns, selectedEnums,
-                buildConnections(selectedTables, selectedColumns, selectedEnums));
+                buildConnections(selectedTables, selectedColumns));
     }
 
     private List<OntologySearchResult.Connection> buildConnections(
-            Set<Ontology.TableNode> tables, Set<Ontology.ColumnNode> columns,
-            Set<Ontology.EnumNode> enums) {
+            Set<Ontology.TableNode> tables, Set<Ontology.ColumnNode> columns) {
         Graph<Ontology.GraphNode, Ontology.GraphEdge> graph = ontology.getGraph();
         List<OntologySearchResult.Connection> connections = new ArrayList<>();
 
         for (Ontology.TableNode table : tables) {
-            for (Ontology.ColumnNode column : columns) {
-                Ontology.GraphEdge edge = graph.getEdge(table, column);
-                if (edge != null && edge.getType() == Ontology.EdgeType.HAS_COLUMN) {
-                    connections.add(new OntologySearchResult.Connection(
-                            table.getId(), Ontology.EdgeType.HAS_COLUMN, column.getId()));
+            for (Ontology.GraphEdge edge : graph.outgoingEdgesOf(table)) {
+                if (edge.getType() != Ontology.EdgeType.HAS_COLUMN) {
+                    continue;
                 }
+                Ontology.ColumnNode column = (Ontology.ColumnNode) graph.getEdgeTarget(edge);
+                if (!columns.contains(column)) {
+                    continue;
+                }
+                connections.add(new OntologySearchResult.Connection(
+                        table.getId(), Ontology.EdgeType.HAS_COLUMN, column.getId()));
             }
         }
         for (Ontology.ColumnNode column : columns) {
-            for (Ontology.PropertyNode property : ontology.getProperties()) {
-                Ontology.GraphEdge edge = graph.getEdge(column, property);
-                if (edge != null && edge.getType() == Ontology.EdgeType.MAPS_TO) {
-                    connections.add(new OntologySearchResult.Connection(
-                            column.getId(), Ontology.EdgeType.MAPS_TO, property.getId()));
+            for (Ontology.GraphEdge edge : graph.outgoingEdgesOf(column)) {
+                Ontology.EdgeType type = edge.getType();
+                if (type != Ontology.EdgeType.MAPS_TO && type != Ontology.EdgeType.USE_ENUM) {
+                    continue;
                 }
-            }
-        }
-        for (Ontology.ColumnNode column : columns) {
-            for (Ontology.EnumNode enumNode : enums) {
-                Ontology.GraphEdge edge = graph.getEdge(column, enumNode);
-                if (edge != null && edge.getType() == Ontology.EdgeType.USE_ENUM) {
-                    connections.add(new OntologySearchResult.Connection(
-                            column.getId(), Ontology.EdgeType.USE_ENUM, enumNode.getId()));
-                }
+                // MAPS_TO(→属性)、USE_ENUM(→码值)
+                connections.add(new OntologySearchResult.Connection(
+                        column.getId(), type, graph.getEdgeTarget(edge).getId()));
             }
         }
         return connections;

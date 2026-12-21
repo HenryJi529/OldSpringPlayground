@@ -266,7 +266,7 @@ interface RelationGroup {
 const RELATION_LABELS: Record<EdgeType, Record<RelationDirection, string>> = {
   HAS_PROPERTY: { outgoing: '属性', incoming: '所属概念' },
   HAS_COLUMN: { outgoing: '字段', incoming: '所属表' },
-  MAPS_TO: { outgoing: '映射属性', incoming: '来源字段' },
+  MAPS_TO: { outgoing: '映射属性', incoming: '物理字段' },
   REALIZES: { outgoing: '概念', incoming: '实现表' },
   USE_ENUM: { outgoing: '使用码值', incoming: '使用字段' },
   IS_A: { outgoing: '父概念', incoming: '子概念' },

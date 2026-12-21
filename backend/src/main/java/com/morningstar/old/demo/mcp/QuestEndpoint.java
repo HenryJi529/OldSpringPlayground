@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-@McpServerEndpoint(channel = McpChannel.STREAMABLE, name = "quest", mcpEndpoint = "/mcp/quest")
+@McpServerEndpoint(channel = McpChannel.STREAMABLE, name = "quest", mcpEndpoint = "/mcp/quest", enableOutputSchema = true)
 @Component
 public class QuestEndpoint implements IMcpServerEndpoint {
 

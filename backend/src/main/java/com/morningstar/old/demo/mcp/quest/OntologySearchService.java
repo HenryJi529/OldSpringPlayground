@@ -84,8 +84,7 @@ public class OntologySearchService {
     private static List<OntologySearchResult.KeywordMatch> matchAliases(
             String keyword, List<Ontology.GraphNode> candidates) {
         return candidates.stream()
-                .filter(node -> node.getAliases() != null
-                        && node.getAliases().stream().anyMatch(keyword::equals))
+                .filter(node -> node.getAliases().stream().anyMatch(keyword::equals))
                 .map(node -> new OntologySearchResult.KeywordMatch(
                         keyword, node.getId(), OntologySearchResult.MatchType.EXACT_ALIAS))
                 .collect(Collectors.toList());
@@ -97,9 +96,7 @@ public class OntologySearchService {
         for (Ontology.GraphNode candidate : candidates) {
             List<String> texts = new ArrayList<>();
             texts.add(candidate.getName());
-            if (candidate.getAliases() != null) {
-                candidate.getAliases().stream().filter(Objects::nonNull).forEach(texts::add);
-            }
+            candidate.getAliases().stream().filter(Objects::nonNull).forEach(texts::add);
             StringSimilarityUtil.Match best = StringSimilarityUtil.bestMatch(keyword, texts);
             if (best != null && best.getConfidence() >= MIN_FUZZY_CONFIDENCE) {
                 confidenceByNode.put(candidate, best.getConfidence());

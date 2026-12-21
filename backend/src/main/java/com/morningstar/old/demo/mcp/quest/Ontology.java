@@ -118,13 +118,21 @@ public class Ontology {
 
     @Getter
     @ToString
-    @RequiredArgsConstructor(access = AccessLevel.PROTECTED)
     public abstract static class GraphNode {
         private final String id;
         private final NodeType type;
         private final String name;
         private final String description;
         private final List<String> aliases;
+
+        protected GraphNode(String id, NodeType type, String name, String description,
+                            List<String> aliases) {
+            this.id = id;
+            this.type = type;
+            this.name = name;
+            this.description = description;
+            this.aliases = aliases == null ? Collections.emptyList() : aliases;
+        }
 
         @Override
         public final boolean equals(Object o) {

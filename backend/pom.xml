@@ -28,7 +28,7 @@
         <openapi.version>1.6.15</openapi.version>
         <hutool.version>5.8.29</hutool.version>
         <fuzzywuzzy.version>1.4.0</fuzzywuzzy.version>
-        <jgrapht.version>1.5.3</jgrapht.version>
+        <jgrapht.version>1.4.0</jgrapht.version>
         <jsqlparser.version>4.6</jsqlparser.version>
     </properties>
 

@@ -1,21 +1,23 @@
 server:
   port: 8088
 spring:
+  profiles:
+    active: dev
   devtools:
     restart:
       enabled: true
     livereload:
       enabled: false
   datasource:
-    url: jdbc:mysql://localhost:3306/njcb?useUnicode=true&characterEncoding=utf-8&useSSL=false&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://${app.mysql.host}:3306/njcb?useUnicode=true&characterEncoding=utf-8&useSSL=false&allowPublicKeyRetrieval=true
     username: root
-    password: 1234asdw
+    password: ${app.mysql.password}
     driver-class-name: com.mysql.jdbc.Driver
     initialization-mode: never
   redis:
-    host: 127.0.0.1
+    host: ${app.redis.host}
     port: 6379
-    password: ''
+    password: ${app.redis.password}
     database: 1 #Redis数据库索引【默认为0】
     timeout: PT10S # 连接超时时间
 

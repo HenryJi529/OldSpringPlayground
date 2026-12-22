@@ -1,0 +1,7 @@
+app:
+  mysql:
+    host: 127.0.0.1
+    password: 1234asdw
+  redis:
+    host: 127.0.0.1
+    password: ''

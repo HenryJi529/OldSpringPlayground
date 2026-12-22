@@ -1,0 +1,7 @@
+app:
+  mysql:
+    host: morningstar_mysql
+    password: ${MYSQL_ROOT_PASSWORD}
+  redis:
+    host: morningstar_redis
+    password: ${REDIS_PASSWORD}

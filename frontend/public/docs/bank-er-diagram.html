@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bank 数据库 ER 图</title>
+<link rel="icon" href="data:,">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+  /* Layout: module-grouped ER diagrams with a collapsible data dictionary;
+     engineering-document feel, mono type for schema identifiers. */
+  :root {
+    --bg: #f5f7fa;
+    --surface: #ffffff;
+    --fg: #1d2836;
+    --muted: #5c6d80;
+    --accent: #0e5fa8;
+    --accent-soft: #e3eef8;
+    --line: #d9e1ea;
+    --font-body: "IBM Plex Sans", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #10161e;
+      --surface: #18212c;
+      --fg: #dce6f0;
+      --muted: #90a3b6;
+      --accent: #6ea9df;
+      --accent-soft: #1d3049;
+      --line: #2b3949;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #10161e;
+    --surface: #18212c;
+    --fg: #dce6f0;
+    --muted: #90a3b6;
+    --accent: #6ea9df;
+    --accent-soft: #1d3049;
+    --line: #2b3949;
+    color-scheme: dark;
+  }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    line-height: 1.6;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 64px; display: flex; flex-direction: column; gap: 36px; }
+  header { display: flex; flex-direction: column; gap: 16px; }
+  .eyebrow {
+    font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em;
+    color: var(--accent); text-transform: uppercase;
+  }
+  h1 { font-size: 30px; font-weight: 700; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+  .lede { color: var(--muted); max-width: 46em; margin: 0; }
+  .stats { display: flex; flex-wrap: wrap; gap: 10px; }
+  .stat {
+    display: flex; align-items: baseline; gap: 8px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 14px;
+  }
+  .stat b { font-family: var(--font-mono); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 8px; }
+  nav.toc a {
+    font-size: 13px; text-decoration: none; color: var(--accent);
+    background: var(--accent-soft); border-radius: 6px; padding: 5px 12px;
+  }
+  nav.toc a:hover { text-decoration: underline; }
+  nav.toc a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  section { display: flex; flex-direction: column; gap: 12px; }
+  h2 { font-size: 20px; font-weight: 600; margin: 0; padding-top: 8px; border-top: 2px solid var(--line); text-wrap: balance; }
+  h2 .count { font-family: var(--font-mono); font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 10px; }
+  .note { color: var(--muted); font-size: 14px; margin: 0; max-width: 60em; }
+  figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .diagram { overflow-x: auto; padding: 16px; }
+  .diagram pre.mermaid { margin: 0; }
+  figcaption { font-size: 13px; color: var(--muted); padding: 10px 16px; border-top: 1px solid var(--line); }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+  .dict { display: flex; flex-direction: column; gap: 8px; }
+  details { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+  summary {
+    cursor: pointer; padding: 10px 16px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+    list-style-position: inside;
+  }
+  summary .tname { font-family: var(--font-mono); font-weight: 600; font-size: 14px; }
+  summary .rows { font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  summary .desc { font-size: 13px; color: var(--muted); }
+  .tbl { overflow-x: auto; padding: 0 16px 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 12px 5px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  td { font-family: var(--font-mono); }
+  td.key { color: var(--accent); }
+  tr:last-child td { border-bottom: none; }
+  .dict-group { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 16px; }
+  footer { color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 16px; }
+  @media (max-width: 480px) {
+    h1 { font-size: 24px; }
+    .wrap { padding-block: 24px 48px; gap: 28px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">MySQL · database: bank · 数据集来源 <a style="color: inherit" href="https://databasesample.com/datasets/bank-sample-database" target="_blank" rel="noopener">bank sample database</a></span>
+    <h1>Bank 数据库 ER 图</h1>
+    <p class="lede">全库 33 张表按六大业务模块分组绘制。图中列出主键、外键与关键业务字段，字段类型使用简化名称；完整类型和约束见文末数据字典。<code>customers</code> 与 <code>branches</code> 是连接各模块的两大枢纽实体。</p>
+    <div class="stats">
+      <div class="stat"><b>33</b><span>数据表</span></div>
+      <div class="stat"><b>40</b><span>外键关系</span></div>
+      <div class="stat"><b>1,483,472</b><span>总行数</span></div>
+      <div class="stat"><b>6</b><span>业务模块</span></div>
+    </div>
+    <div class="legend">
+      <span>||--o{ = 一对多</span>
+      <span>||--o| = 一对零或一（外键带唯一约束）</span>
+      <span>PK = 主键 · FK = 外键 · UK = 唯一</span>
+    </div>
+    <nav class="toc" aria-label="模块导航">
+      <a href="#core">核心组织与客户</a>
+      <a href="#accounts">账户与支付</a>
+      <a href="#credit">信贷业务</a>
+      <a href="#channels">渠道与终端</a>
+      <a href="#assets">投资与保管箱</a>
+      <a href="#support">客服工单</a>
+      <a href="#dictionary">数据字典</a>
+    </nav>
+  </header>
+
+  <section id="core">
+    <h2>核心组织与客户<span class="count">9 表</span></h2>
+    <p class="note">客户与分行均可有零或一条对应地址记录；员工隶属分行，<code>employee_departments.employee_id</code> 唯一，因此每名员工至多一条部门任职记录；<code>audit_logs</code> 记录员工对各表的操作。</p>
+    <figure>
+      <div class="diagram">
+<pre class="mermaid">
+erDiagram
+    branches ||--o| branch_addresses : "地址"
+    branches ||--o{ employees : "雇佣"
+    branches ||--o{ departments : "下设"
+    employees ||--o| employee_departments : "任职"
+    departments ||--o{ employee_departments : "编制"
+    employees ||--o{ audit_logs : "操作"
+    customers ||--o| addresses : "地址"
+    customers ||--o| kyc_documents : "证件"
+
+    customers {
+        int id PK
+        varchar email UK
+        varchar tax_identifier UK
+        varchar first_name
+        varchar last_name
+        date date_of_birth
+    }
+    addresses {
+        int id PK
+        int customer_id FK, UK
+        varchar street
+        varchar city
+        varchar country
+    }
+    kyc_documents {
+        int id PK
+        int customer_id FK, UK
+        varchar document_number UK
+        varchar document_type
+        varchar verification_status
+    }
+    branches {
+        int id PK
+        varchar name UK
+        varchar routing_number UK
+        varchar email UK
+    }
+    branch_addresses {
+        int id PK
+        int branch_id FK, UK
+        varchar street
+        varchar city
+    }
+    employees {
+        int id PK
+        int branch_id FK
+        varchar email UK
+        date hire_date
+    }
+    departments {
+        int id PK
+        int branch_id FK
+        varchar name
+    }
+    employee_departments {
+        int id PK
+        int employee_id FK, UK
+        int department_id FK
+    }
+    audit_logs {
+        int id PK
+        int employee_id FK
+        varchar table_name
+        int record_id
+        datetime timestamp
+    }
+</pre>
+      </div>
+      <figcaption>组织与客户域：employee_departments.employee_id 唯一，每名员工至多一条任职记录。</figcaption>
+    </figure>
+  </section>
+
+  <section id="accounts">
+    <h2>账户与支付<span class="count">8 表</span></h2>
+    <p class="note"><code>accounts</code> 是全库最中心的表：上接客户与分行，下接流水、卡、各类支付指令。<code>transfers</code> 与 <code>standing_orders</code> 各持两个账户外键（源/目标）；<code>overdraft_protections</code> 把受保护账户与关联账户连起来。</p>
+    <figure>
+      <div class="diagram">
+<pre class="mermaid">
+erDiagram
+    customers ||--o{ accounts : "开户"
+    branches ||--o{ accounts : "归属"
+    accounts ||--o| cards : "发卡"
+    accounts ||--o{ transactions : "流水"
+    accounts ||--o{ transfers : "转出"
+    accounts ||--o{ transfers : "转入"
+    accounts ||--o{ bill_payments : "缴费"
+    accounts ||--o{ direct_deposits : "工资直存"
+    accounts ||--o{ standing_orders : "来源账户"
+    accounts ||--o{ standing_orders : "目标账户"
+    accounts ||--o| overdraft_protections : "受保护账户"
+    accounts ||--o{ overdraft_protections : "关联账户"
+
+    accounts {
+        int id PK
+        varchar account_number UK
+        decimal balance
+        int customer_id FK
+        int branch_id FK
+        varchar type
+        varchar status
+        date opened_date
+    }
+    cards {
+        int id PK
+        int account_id FK, UK
+        varchar card_number
+        date expiration_date
+        varchar type
+        varchar status
+    }
+    transactions {
+        int id PK
+        int account_id FK
+        decimal amount
+        varchar type
+        datetime timestamp
+    }
+    transfers {
+        int id PK
+        int source_account_id FK
+        int destination_account_id FK
+        decimal amount
+        datetime timestamp
+    }
+    bill_payments {
+        int id PK
+        int account_id FK
+        varchar payee_name
+        varchar payee_account_number
+        decimal amount
+        date payment_date
+    }
+    direct_deposits {
+        int id PK
+        int account_id FK
+        varchar employer_name
+        decimal amount
+        varchar frequency
+        varchar active_status
+    }
+    standing_orders {
+        int id PK
+        int source_account_id FK
+        int destination_account_id FK
+        decimal amount
+        varchar frequency
+        date next_run_date
+    }
+    overdraft_protections {
+        int id PK
+        int account_id FK, UK
+        int linked_account_id FK
+        decimal protection_limit
+    }
+</pre>
+      </div>
+      <figcaption>账户域：transactions 是全库数据量最大的表（本次精确快照为 1,000,000 行）。</figcaption>
+    </figure>
+  </section>
+
+  <section id="credit">
+    <h2>信贷业务<span class="count">4 表</span></h2>
+    <p class="note">贷款由客户申请、分行经办；<code>loan_payments</code> 把每期还款拆为本金与利息两列；每笔贷款至多对应一条 <code>mortgages</code> 记录，用于补充房产信息；<code>credit_lines</code> 是独立于贷款的循环授信。</p>
+    <figure>
+      <div class="diagram">
+<pre class="mermaid">
+erDiagram
+    customers ||--o{ loans : "申请"
+    branches ||--o{ loans : "经办"
+    loans ||--o{ loan_payments : "还款"
+    loans ||--o| mortgages : "抵押"
+    customers ||--o{ credit_lines : "授信"
+
+    loans {
+        int id PK
+        varchar loan_number UK
+        int customer_id FK
+        int branch_id FK
+        decimal amount
+        decimal interest_rate
+        int term_months
+        varchar status
+        date start_date
+    }
+    loan_payments {
+        int id PK
+        int loan_id FK
+        decimal amount
+        decimal principal_paid
+        decimal interest_paid
+        date payment_date
+    }
+    mortgages {
+        int id PK
+        int loan_id FK, UK
+        varchar property_address
+        decimal property_value
+        decimal down_payment
+    }
+    credit_lines {
+        int id PK
+        int customer_id FK
+        decimal credit_limit
+        decimal balance
+        decimal interest_rate
+        varchar status
+    }
+</pre>
+      </div>
+      <figcaption>信贷域：mortgages.loan_id 唯一，一笔贷款至多对应一条按揭记录。</figcaption>
+    </figure>
+  </section>
+
+  <section id="channels">
+    <h2>渠道与终端<span class="count">5 表</span></h2>
+    <p class="note">两条用卡渠道共用 <code>cards</code>：ATM 侧按分行布设机具，POS 侧经商户账户挂终端。两笔交易表都记录卡与终端/机具双方外键。</p>
+    <figure>
+      <div class="diagram">
+<pre class="mermaid">
+erDiagram
+    branches ||--o{ atm_machines : "布设"
+    atm_machines ||--o{ atm_transactions : "受理"
+    cards ||--o{ atm_transactions : "取现等"
+    customers ||--o{ merchant_accounts : "商户签约"
+    merchant_accounts ||--o{ pos_terminals : "装机"
+    pos_terminals ||--o{ pos_transactions : "受理"
+    cards ||--o{ pos_transactions : "消费"
+
+    cards {
+        int id PK
+        int account_id FK, UK
+        varchar card_number
+    }
+    atm_machines {
+        int id PK
+        int branch_id FK
+        varchar location_description
+        decimal cash_balance
+        varchar status
+    }
+    atm_transactions {
+        int id PK
+        int atm_id FK
+        int card_id FK
+        int amount
+        varchar transaction_type
+        datetime timestamp
+    }
+    merchant_accounts {
+        int id PK
+        int customer_id FK
+        varchar business_name
+        varchar merchant_category_code
+        varchar status
+    }
+    pos_terminals {
+        int id PK
+        int merchant_account_id FK
+        varchar serial_number UK
+        varchar status
+    }
+    pos_transactions {
+        int id PK
+        int terminal_id FK
+        int card_id FK
+        decimal amount
+        varchar authorization_code
+        datetime timestamp
+    }
+</pre>
+      </div>
+      <figcaption>渠道域：cards 在此作为被引用实体出现，其定义见「账户与支付」。</figcaption>
+    </figure>
+  </section>
+
+  <section id="assets">
+    <h2>投资与保管箱<span class="count">4 表</span></h2>
+    <p class="note">投资组合下挂多笔持仓资产（含代码、数量、买入价）；保管箱按分行配置，租约连接保管箱与客户，<code>end_date</code> 允许为空；其具体业务含义由租约数据约定。</p>
+    <figure>
+      <div class="diagram">
+<pre class="mermaid">
+erDiagram
+    customers ||--o{ investments : "持有"
+    investments ||--o{ investment_assets : "持仓"
+    branches ||--o{ safe_deposit_boxes : "配置"
+    safe_deposit_boxes ||--o{ safe_deposit_leases : "出租"
+    customers ||--o{ safe_deposit_leases : "租用"
+
+    investments {
+        int id PK
+        int customer_id FK
+        varchar portfolio_name
+        date created_date
+    }
+    investment_assets {
+        int id PK
+        int investment_id FK
+        varchar symbol
+        varchar asset_type
+        decimal quantity
+        decimal purchase_price
+        date purchase_date
+    }
+    safe_deposit_boxes {
+        int id PK
+        int branch_id FK
+        varchar box_number UK
+        varchar size
+        decimal annual_fee
+        varchar status
+    }
+    safe_deposit_leases {
+        int id PK
+        int box_id FK
+        int customer_id FK
+        date start_date
+        date end_date
+    }
+</pre>
+      </div>
+      <figcaption>资产域：safe_deposit_leases 同时引用保管箱与客户，记录租用历史。</figcaption>
+    </figure>
+  </section>
+
+  <section id="support">
+    <h2>客服工单<span class="count">2 表</span></h2>
+    <p class="note">工单连接客户与处理员工，消息挂在工单下，<code>sender_type</code> 区分客户与客服发言。<code>currency_rates</code>（汇率）为独立参考表，无任何外键，未在图中出现。</p>
+    <figure>
+      <div class="diagram">
+<pre class="mermaid">
+erDiagram
+    customers ||--o{ customer_support_tickets : "提交"
+    employees ||--o{ customer_support_tickets : "处理"
+    customer_support_tickets ||--o{ support_messages : "对话"
+
+    customer_support_tickets {
+        int id PK
+        int customer_id FK
+        int employee_id FK
+        varchar subject
+        varchar status
+        datetime created_date
+    }
+    support_messages {
+        int id PK
+        int ticket_id FK
+        varchar sender_type
+        varchar message
+        datetime sent_date
+    }
+</pre>
+      </div>
+      <figcaption>客服域：工单是客户域与员工域的交汇点之一。</figcaption>
+    </figure>
+  </section>
+
+  <section id="dictionary">
+    <h2>数据字典<span class="count">33 表 · 点击展开</span></h2>
+    <div class="dict">
+      <div class="dict-group">核心组织与客户</div>
+
+      <details open>
+        <summary><span class="tname">customers</span><span class="rows">12,000 行</span><span class="desc">客户档案</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>date_of_birth</td><td>date</td><td>not null</td></tr>
+          <tr><td>email</td><td>varchar(78)</td><td class="key">UK · not null</td></tr>
+          <tr><td>first_name</td><td>varchar(30)</td><td>not null</td></tr>
+          <tr><td>last_name</td><td>varchar(44)</td><td>not null</td></tr>
+          <tr><td>phone</td><td>varchar(26)</td><td>not null</td></tr>
+          <tr><td>tax_identifier</td><td>varchar(12)</td><td class="key">UK · not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">addresses</span><span class="rows">12,000 行</span><span class="desc">客户地址（每客户至多一条）</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>city</td><td>varchar(40)</td><td>not null</td></tr>
+          <tr><td>country</td><td>varchar(120)</td><td>not null</td></tr>
+          <tr><td>customer_id</td><td>int</td><td class="key">UK · FK → customers.id · not null</td></tr>
+          <tr><td>postal_code</td><td>varchar(10)</td><td>not null</td></tr>
+          <tr><td>state</td><td>varchar(3)</td><td>not null</td></tr>
+          <tr><td>street</td><td>varchar(101)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">kyc_documents</span><span class="rows">12,000 行</span><span class="desc">KYC 证件（每客户至多一条）</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>customer_id</td><td>int</td><td class="key">UK · FK → customers.id · not null</td></tr>
+          <tr><td>document_number</td><td>varchar(13)</td><td class="key">UK · not null</td></tr>
+          <tr><td>document_type</td><td>varchar(14)</td><td>not null</td></tr>
+          <tr><td>expiry_date</td><td>date</td><td>not null</td></tr>
+          <tr><td>verification_status</td><td>varchar(8)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">branches</span><span class="rows">20 行</span><span class="desc">分行</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>email</td><td>varchar(29)</td><td class="key">UK · not null</td></tr>
+          <tr><td>name</td><td>varchar(20)</td><td class="key">UK · not null</td></tr>
+          <tr><td>phone</td><td>varchar(26)</td><td>not null</td></tr>
+          <tr><td>routing_number</td><td>varchar(9)</td><td class="key">UK · not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">branch_addresses</span><span class="rows">20 行</span><span class="desc">分行地址（每分行至多一条）</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>branch_id</td><td>int</td><td class="key">UK · FK → branches.id · not null</td></tr>
+          <tr><td>city</td><td>varchar(40)</td><td>not null</td></tr>
+          <tr><td>country</td><td>varchar(120)</td><td>not null</td></tr>
+          <tr><td>postal_code</td><td>varchar(10)</td><td>not null</td></tr>
+          <tr><td>state</td><td>varchar(3)</td><td>not null</td></tr>
+          <tr><td>street</td><td>varchar(101)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">employees</span><span class="rows">300 行</span><span class="desc">员工</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>branch_id</td><td>int</td><td class="key">FK → branches.id · not null</td></tr>
+          <tr><td>email</td><td>varchar(78)</td><td class="key">UK · not null</td></tr>
+          <tr><td>first_name</td><td>varchar(30)</td><td>not null</td></tr>
+          <tr><td>hire_date</td><td>date</td><td>not null</td></tr>
+          <tr><td>last_name</td><td>varchar(44)</td><td>not null</td></tr>
+          <tr><td>phone</td><td>varchar(26)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">departments</span><span class="rows">60 行</span><span class="desc">部门</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>branch_id</td><td>int</td><td class="key">FK → branches.id · not null</td></tr>
+          <tr><td>name</td><td>varchar(17)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">employee_departments</span><span class="rows">300 行</span><span class="desc">员工-部门任职</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>department_id</td><td>int</td><td class="key">FK → departments.id · not null</td></tr>
+          <tr><td>employee_id</td><td>int</td><td class="key">UK · FK → employees.id · not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">audit_logs</span><span class="rows">20,000 行</span><span class="desc">员工操作审计</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>action</td><td>varchar(6)</td><td>not null</td></tr>
+          <tr><td>employee_id</td><td>int</td><td class="key">FK → employees.id · not null</td></tr>
+          <tr><td>record_id</td><td>int</td><td>not null</td></tr>
+          <tr><td>table_name</td><td>varchar(9)</td><td>not null</td></tr>
+          <tr><td>timestamp</td><td>datetime</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <div class="dict-group">账户与支付</div>
+
+      <details>
+        <summary><span class="tname">accounts</span><span class="rows">20,000 行</span><span class="desc">账户（核心枢纽）</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>account_number</td><td>varchar(10)</td><td class="key">UK · not null</td></tr>
+          <tr><td>balance</td><td>decimal(14,2)</td><td>not null</td></tr>
+          <tr><td>branch_id</td><td>int</td><td class="key">FK → branches.id · not null</td></tr>
+          <tr><td>customer_id</td><td>int</td><td class="key">FK → customers.id · not null</td></tr>
+          <tr><td>opened_date</td><td>date</td><td>not null</td></tr>
+          <tr><td>status</td><td>varchar(6)</td><td>not null</td></tr>
+          <tr><td>type</td><td>varchar(8)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">cards</span><span class="rows">15,000 行</span><span class="desc">银行卡（每账户至多一张）</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>account_id</td><td>int</td><td class="key">UK · FK → accounts.id · not null</td></tr>
+          <tr><td>card_number</td><td>varchar(19)</td><td>not null</td></tr>
+          <tr><td>cvv</td><td>varchar(120)</td><td>not null</td></tr>
+          <tr><td>expiration_date</td><td>date</td><td>not null</td></tr>
+          <tr><td>pin_hash</td><td>varchar(60)</td><td>not null</td></tr>
+          <tr><td>status</td><td>varchar(7)</td><td>not null</td></tr>
+          <tr><td>type</td><td>varchar(6)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">transactions</span><span class="rows">1,000,000 行</span><span class="desc">账户交易流水</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>account_id</td><td>int</td><td class="key">FK → accounts.id · not null</td></tr>
+          <tr><td>amount</td><td>decimal(14,2)</td><td>not null</td></tr>
+          <tr><td>description</td><td>varchar(15)</td><td>not null</td></tr>
+          <tr><td>timestamp</td><td>datetime</td><td>not null</td></tr>
+          <tr><td>type</td><td>varchar(10)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">transfers</span><span class="rows">50,000 行</span><span class="desc">转账</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>amount</td><td>decimal(14,2)</td><td>not null</td></tr>
+          <tr><td>description</td><td>varchar(10)</td><td>not null</td></tr>
+          <tr><td>destination_account_id</td><td>int</td><td class="key">FK → accounts.id · not null</td></tr>
+          <tr><td>source_account_id</td><td>int</td><td class="key">FK → accounts.id · not null</td></tr>
+          <tr><td>timestamp</td><td>datetime</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">bill_payments</span><span class="rows">30,000 行</span><span class="desc">账单缴费</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>account_id</td><td>int</td><td class="key">FK → accounts.id · not null</td></tr>
+          <tr><td>amount</td><td>decimal(14,2)</td><td>not null</td></tr>
+          <tr><td>payee_account_number</td><td>varchar(8)</td><td>not null</td></tr>
+          <tr><td>payee_name</td><td>varchar(14)</td><td>not null</td></tr>
+          <tr><td>payment_date</td><td>date</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">direct_deposits</span><span class="rows">6,000 行</span><span class="desc">工资直存</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>account_id</td><td>int</td><td class="key">FK → accounts.id · not null</td></tr>
+          <tr><td>active_status</td><td>varchar(7)</td><td>not null</td></tr>
+          <tr><td>amount</td><td>decimal(14,2)</td><td>not null</td></tr>
+          <tr><td>employer_name</td><td>varchar(114)</td><td>not null</td></tr>
+          <tr><td>frequency</td><td>varchar(8)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">standing_orders</span><span class="rows">4,000 行</span><span class="desc">定期自动转账指令</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>amount</td><td>decimal(14,2)</td><td>not null</td></tr>
+          <tr><td>destination_account_id</td><td>int</td><td class="key">FK → accounts.id · not null</td></tr>
+          <tr><td>frequency</td><td>varchar(9)</td><td>not null</td></tr>
+          <tr><td>next_run_date</td><td>date</td><td>not null</td></tr>
+          <tr><td>source_account_id</td><td>int</td><td class="key">FK → accounts.id · not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">overdraft_protections</span><span class="rows">2,000 行</span><span class="desc">透支保护（每账户至多一条）</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>account_id</td><td>int</td><td class="key">UK · FK → accounts.id · not null</td></tr>
+          <tr><td>linked_account_id</td><td>int</td><td class="key">FK → accounts.id · not null</td></tr>
+          <tr><td>protection_limit</td><td>decimal(10,2)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <div class="dict-group">信贷业务</div>
+
+      <details>
+        <summary><span class="tname">loans</span><span class="rows">3,000 行</span><span class="desc">贷款</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>amount</td><td>decimal(14,2)</td><td>not null</td></tr>
+          <tr><td>branch_id</td><td>int</td><td class="key">FK → branches.id · not null</td></tr>
+          <tr><td>customer_id</td><td>int</td><td class="key">FK → customers.id · not null</td></tr>
+          <tr><td>interest_rate</td><td>decimal(14,2)</td><td>not null</td></tr>
+          <tr><td>loan_number</td><td>varchar(11)</td><td class="key">UK · not null</td></tr>
+          <tr><td>start_date</td><td>date</td><td>not null</td></tr>
+          <tr><td>status</td><td>varchar(9)</td><td>not null</td></tr>
+          <tr><td>term_months</td><td>int</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">loan_payments</span><span class="rows">50,000 行</span><span class="desc">贷款还款</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>amount</td><td>decimal(14,2)</td><td>not null</td></tr>
+          <tr><td>interest_paid</td><td>decimal(14,2)</td><td>not null</td></tr>
+          <tr><td>loan_id</td><td>int</td><td class="key">FK → loans.id · not null</td></tr>
+          <tr><td>payment_date</td><td>date</td><td>not null</td></tr>
+          <tr><td>principal_paid</td><td>decimal(14,2)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">mortgages</span><span class="rows">1,000 行</span><span class="desc">按揭抵押（每笔贷款至多一条）</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>down_payment</td><td>decimal(14,2)</td><td>not null</td></tr>
+          <tr><td>loan_id</td><td>int</td><td class="key">UK · FK → loans.id · not null</td></tr>
+          <tr><td>property_address</td><td>varchar(101)</td><td>not null</td></tr>
+          <tr><td>property_value</td><td>decimal(14,2)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">credit_lines</span><span class="rows">3,000 行</span><span class="desc">循环授信额度</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>balance</td><td>decimal(14,2)</td><td>not null</td></tr>
+          <tr><td>credit_limit</td><td>decimal(12,2)</td><td>not null</td></tr>
+          <tr><td>customer_id</td><td>int</td><td class="key">FK → customers.id · not null</td></tr>
+          <tr><td>interest_rate</td><td>decimal(14,2)</td><td>not null</td></tr>
+          <tr><td>status</td><td>varchar(6)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <div class="dict-group">渠道与终端</div>
+
+      <details>
+        <summary><span class="tname">atm_machines</span><span class="rows">60 行</span><span class="desc">ATM 机具</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>branch_id</td><td>int</td><td class="key">FK → branches.id · not null</td></tr>
+          <tr><td>cash_balance</td><td>decimal(14,2)</td><td>not null</td></tr>
+          <tr><td>location_description</td><td>varchar(13)</td><td>not null</td></tr>
+          <tr><td>status</td><td>varchar(14)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">atm_transactions</span><span class="rows">80,000 行</span><span class="desc">ATM 交易</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>amount</td><td>int</td><td>not null</td></tr>
+          <tr><td>atm_id</td><td>int</td><td class="key">FK → atm_machines.id · not null</td></tr>
+          <tr><td>card_id</td><td>int</td><td class="key">FK → cards.id · not null</td></tr>
+          <tr><td>timestamp</td><td>datetime</td><td>not null</td></tr>
+          <tr><td>transaction_type</td><td>varchar(15)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">merchant_accounts</span><span class="rows">2,000 行</span><span class="desc">商户账户</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>business_name</td><td>varchar(114)</td><td>not null</td></tr>
+          <tr><td>customer_id</td><td>int</td><td class="key">FK → customers.id · not null</td></tr>
+          <tr><td>merchant_category_code</td><td>varchar(4)</td><td>not null</td></tr>
+          <tr><td>status</td><td>varchar(9)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">pos_terminals</span><span class="rows">4,000 行</span><span class="desc">POS 终端</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>merchant_account_id</td><td>int</td><td class="key">FK → merchant_accounts.id · not null</td></tr>
+          <tr><td>serial_number</td><td>varchar(12)</td><td class="key">UK · not null</td></tr>
+          <tr><td>status</td><td>varchar(7)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">pos_transactions</span><span class="rows">120,000 行</span><span class="desc">POS 交易</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>amount</td><td>decimal(14,2)</td><td>not null</td></tr>
+          <tr><td>authorization_code</td><td>varchar(6)</td><td>not null</td></tr>
+          <tr><td>card_id</td><td>int</td><td class="key">FK → cards.id · not null</td></tr>
+          <tr><td>terminal_id</td><td>int</td><td class="key">FK → pos_terminals.id · not null</td></tr>
+          <tr><td>timestamp</td><td>datetime</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <div class="dict-group">投资与保管箱</div>
+
+      <details>
+        <summary><span class="tname">investments</span><span class="rows">3,000 行</span><span class="desc">投资组合</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>created_date</td><td>date</td><td>not null</td></tr>
+          <tr><td>customer_id</td><td>int</td><td class="key">FK → customers.id · not null</td></tr>
+          <tr><td>portfolio_name</td><td>varchar(12)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">investment_assets</span><span class="rows">9,000 行</span><span class="desc">持仓资产</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>asset_type</td><td>varchar(9)</td><td>not null</td></tr>
+          <tr><td>investment_id</td><td>int</td><td class="key">FK → investments.id · not null</td></tr>
+          <tr><td>purchase_date</td><td>date</td><td>not null</td></tr>
+          <tr><td>purchase_price</td><td>decimal(14,2)</td><td>not null</td></tr>
+          <tr><td>quantity</td><td>decimal(14,4)</td><td>not null</td></tr>
+          <tr><td>symbol</td><td>varchar(4)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">safe_deposit_boxes</span><span class="rows">200 行</span><span class="desc">保管箱</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>annual_fee</td><td>decimal(8,2)</td><td>not null</td></tr>
+          <tr><td>box_number</td><td>varchar(6)</td><td class="key">UK · not null</td></tr>
+          <tr><td>branch_id</td><td>int</td><td class="key">FK → branches.id · not null</td></tr>
+          <tr><td>size</td><td>varchar(6)</td><td>not null</td></tr>
+          <tr><td>status</td><td>varchar(9)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">safe_deposit_leases</span><span class="rows">500 行</span><span class="desc">保管箱租约</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>box_id</td><td>int</td><td class="key">FK → safe_deposit_boxes.id · not null</td></tr>
+          <tr><td>customer_id</td><td>int</td><td class="key">FK → customers.id · not null</td></tr>
+          <tr><td>end_date</td><td>date</td><td>nullable</td></tr>
+          <tr><td>start_date</td><td>date</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <div class="dict-group">客服与参考数据</div>
+
+      <details>
+        <summary><span class="tname">customer_support_tickets</span><span class="rows">6,000 行</span><span class="desc">客服工单</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>created_date</td><td>datetime</td><td>not null</td></tr>
+          <tr><td>customer_id</td><td>int</td><td class="key">FK → customers.id · not null</td></tr>
+          <tr><td>description</td><td>varchar(18)</td><td>not null</td></tr>
+          <tr><td>employee_id</td><td>int</td><td class="key">FK → employees.id · not null</td></tr>
+          <tr><td>status</td><td>varchar(8)</td><td>not null</td></tr>
+          <tr><td>subject</td><td>varchar(20)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">support_messages</span><span class="rows">18,000 行</span><span class="desc">工单消息</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>message</td><td>varchar(28)</td><td>not null</td></tr>
+          <tr><td>sender_type</td><td>varchar(8)</td><td>not null</td></tr>
+          <tr><td>sent_date</td><td>datetime</td><td>not null</td></tr>
+          <tr><td>ticket_id</td><td>int</td><td class="key">FK → customer_support_tickets.id · not null</td></tr>
+        </table></div>
+      </details>
+
+      <details>
+        <summary><span class="tname">currency_rates</span><span class="rows">12 行</span><span class="desc">汇率（独立参考表，无外键）</span></summary>
+        <div class="tbl"><table>
+          <tr><th>字段</th><th>类型</th><th>键/约束</th></tr>
+          <tr><td>id</td><td>int</td><td class="key">PK · AUTO_INCREMENT · not null</td></tr>
+          <tr><td>base_currency</td><td>varchar(3)</td><td>not null</td></tr>
+          <tr><td>exchange_rate</td><td>decimal(14,6)</td><td>not null</td></tr>
+          <tr><td>last_updated</td><td>datetime</td><td>not null</td></tr>
+          <tr><td>target_currency</td><td>varchar(3)</td><td>not null</td></tr>
+        </table></div>
+      </details>
+    </div>
+  </section>
+
+  <footer>数据快照：2026-12-20 通过 MySQL MCP 只读核对结构，并逐表执行 <code>COUNT(*)</code> · 所有表主键均为自增 int id</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.3/dist/mermaid.min.js"></script>
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default",
+    er: { layoutDirection: "LR", useMaxWidth: false }
+  });
+</script>
+</body>
+</html>

@@ -7,6 +7,9 @@
         <a-button size="small" shape="round" @click="onOpenGraph">
           <ApartmentOutlined /> 本体图
         </a-button>
+        <a-button size="small" shape="round" @click="onOpenDocs">
+          <FileTextOutlined /> 数据资料
+        </a-button>
         <a-button size="small" shape="round" @click="onNewSession">
           <PlusOutlined /> 新会话
         </a-button>
@@ -101,7 +104,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ApartmentOutlined, PlusOutlined, ArrowUpOutlined, StopOutlined } from '@ant-design/icons-vue'
+import { ApartmentOutlined, FileTextOutlined, PlusOutlined, ArrowUpOutlined, StopOutlined } from '@ant-design/icons-vue'
 import { useAuthStore } from '../stores/auth'
 import { useChatStore } from '../stores/chat'
 import ThinkBlock from '../components/ThinkBlock.vue'
@@ -141,6 +144,10 @@ function onNewSession() {
 
 function onOpenGraph() {
   router.push({ name: 'graph' })
+}
+
+function onOpenDocs() {
+  router.push({ name: 'docs' })
 }
 
 function onLogout() {

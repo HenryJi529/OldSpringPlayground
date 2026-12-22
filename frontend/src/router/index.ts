@@ -11,7 +11,17 @@ const router = createRouter({
     { path: '/chat', name: 'chat', component: ChatView, meta: { requiresAuth: true } },
     // G6 体积较大，按需加载，避免拖慢聊天页首屏。
     { path: '/graph', name: 'graph', component: () => import('../views/GraphView.vue'), meta: { requiresAuth: true } },
-    { path: '/docs', name: 'docs', component: () => import('../views/DocsView.vue'), meta: { requiresAuth: true } },
+    {
+      path: '/docs',
+      name: 'docs',
+      component: () => import('../views/DocsView.vue'),
+      meta: { requiresAuth: true },
+      redirect: { name: 'docs-er' },
+      children: [
+        { path: 'questions', name: 'docs-questions', component: () => import('../views/DocsQuestionsView.vue') },
+        { path: 'er', name: 'docs-er', component: () => import('../views/DocsErView.vue') },
+      ],
+    },
   ],
 })
 

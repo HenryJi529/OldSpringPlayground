@@ -1,11 +1,11 @@
  <template>
   <div class="chat-layout">
     <header class="chat-header">
-      <div class="brand"><span class="brand-icon">✨</span>AI问数</div>
+      <div class="brand"><img class="brand-icon" src="/favicon.svg" alt="" />智能问数</div>
       <div class="chat-header-actions">
         <span class="chat-account">{{ auth.account }}</span>
         <a-button size="small" shape="round" @click="onOpenGraph">
-          <ApartmentOutlined /> 本体图
+          <ApartmentOutlined /> 本体图谱
         </a-button>
         <a-button size="small" shape="round" @click="onOpenDocs">
           <FileTextOutlined /> 数据资料
@@ -20,7 +20,19 @@
     <main ref="listRef" class="chat-list">
       <div v-if="chat.messages.length === 0" class="chat-empty">
         <div class="empty-logo">✨</div>
-        <p class="empty-hint">问点什么吧，比如：查看企业数据</p>
+        <p class="empty-title">今天想查点什么？</p>
+        <p class="empty-hint">不知道问什么？从问数示例里挑一道题，还能对照参考答案验证结果。</p>
+        <a-button
+          class="empty-guide"
+          shape="round"
+          :href="router.resolve({ name: 'docs-questions' }).href"
+          target="_blank"
+          rel="noopener"
+        >
+          <FileTextOutlined />
+          <span>浏览问数示例</span>
+          <ArrowRightOutlined class="empty-guide-arrow" />
+        </a-button>
       </div>
 
       <div
@@ -58,19 +70,8 @@
     </main>
 
     <footer class="chat-input-area">
-      <div class="template-chips">
-        <button
-          v-for="tpl in templates"
-          :key="tpl.label"
-          class="template-chip"
-          @click="onPickTemplate(tpl.text)"
-        >
-          <span class="chip-icon">{{ tpl.icon }}</span>{{ tpl.label }}
-        </button>
-      </div>
       <div class="input-capsule">
         <a-textarea
-          ref="inputRef"
           v-model:value="input"
           :bordered="false"
           :auto-size="{ minRows: 1, maxRows: 6 }"
@@ -104,7 +105,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ApartmentOutlined, FileTextOutlined, PlusOutlined, ArrowUpOutlined, StopOutlined } from '@ant-design/icons-vue'
+import { ApartmentOutlined, FileTextOutlined, PlusOutlined, ArrowUpOutlined, ArrowRightOutlined, StopOutlined } from '@ant-design/icons-vue'
 import { useAuthStore } from '../stores/auth'
 import { useChatStore } from '../stores/chat'
 import ThinkBlock from '../components/ThinkBlock.vue'
@@ -116,20 +117,7 @@ const auth = useAuthStore()
 const chat = useChatStore()
 
 const input = ref('')
-const inputRef = ref()
 const listRef = ref<HTMLElement | null>(null)
-
-// 快捷提问模板，点击填入输入框（不直接发送，可再编辑）
-const templates = [
-  // 🛠 🛍️ 🔍️ 👔 ✏️
-  { icon: '🏢', label: '查看企业数据', text: '帮我查看企业数据，企业名包含：晨星' },
-]
-
-function onPickTemplate(text: string) {
-  if (chat.streaming) return
-  input.value = text
-  inputRef.value?.focus()
-}
 
 function onSend() {
   const text = input.value.trim()
@@ -192,6 +180,13 @@ watch(
   gap: 8px;
 }
 
+.brand-icon {
+  width: 26px;
+  height: 26px;
+  display: block;
+  border-radius: 8px;
+}
+
 .chat-header-actions {
   display: flex;
   align-items: center;
@@ -210,14 +205,71 @@ watch(
 }
 
 .chat-empty {
+  min-height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 16px 72px;
   text-align: center;
-  margin-top: 160px;
-  color: #999;
 }
 
 .empty-logo {
-  font-size: 40px;
-  margin-bottom: 12px;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 18px;
+  border: 1px solid #e6f0ff;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #f5f9ff, #faf5ff);
+  box-shadow: 0 8px 24px rgba(70, 100, 160, 0.08);
+  font-size: 30px;
+}
+
+.empty-title {
+  margin: 0 0 10px;
+  color: #273444;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.empty-hint {
+  max-width: 440px;
+  margin: 0;
+  color: #86909c;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.empty-guide {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  margin-top: 22px;
+  padding: 0 18px;
+  border-color: #d6e4ff;
+  color: #1677ff;
+  background: #f8fbff;
+  box-shadow: 0 2px 8px rgba(22, 119, 255, 0.06);
+  transition: all 0.2s ease;
+}
+
+.empty-guide:hover {
+  border-color: #91caff;
+  background: #eef6ff;
+  box-shadow: 0 4px 12px rgba(22, 119, 255, 0.12);
+  transform: translateY(-1px);
+}
+
+.empty-guide-arrow {
+  margin-left: 4px;
+  font-size: 12px;
+  opacity: 0.7;
 }
 
 .msg-row {
@@ -310,52 +362,6 @@ watch(
 
 .chat-input-area {
   padding: 8px 24px 20px;
-}
-
-.template-chips {
-  display: flex;
-  gap: 8px;
-  padding: 6px 6px 10px;
-  flex-wrap: wrap;
-  scrollbar-width: none;
-}
-
-.template-chips::-webkit-scrollbar {
-  display: none;
-}
-
-.template-chip {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 12px;
-  font-size: 13px;
-  color: #666;
-  background: #fff;
-  border: 1px solid #e8e8e8;
-  border-radius: 999px;
-  cursor: pointer;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
-  transition: color 0.2s, border-color 0.2s, background 0.2s, transform 0.2s, box-shadow 0.2s;
-  animation: fade-up 0.25s ease;
-}
-
-.template-chip:hover:not(:disabled) {
-  color: #1677ff;
-  border-color: #91caff;
-  background: #f0f7ff;
-  transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(22, 119, 255, 0.12);
-}
-
-.template-chip:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.chip-icon {
-  font-size: 12px;
 }
 
 .input-capsule {

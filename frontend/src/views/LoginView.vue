@@ -1,6 +1,6 @@
 <template>
   <div class="login-page">
-    <a-card class="login-card" title="AI问数">
+    <a-card class="login-card" title="智能问数">
       <a-form :model="form" layout="vertical" @finish="onSubmit">
         <a-alert
           v-if="errorMsg"

@@ -5,7 +5,7 @@
         <a-button type="text" size="small" aria-label="返回 AI 问数" title="返回 AI 问数" @click="onBack">
           <ArrowLeftOutlined />
         </a-button>
-        <span class="graph-brand">本体图</span>
+        <span class="graph-brand">本体图谱</span>
         <span v-if="nodeCount" class="graph-stats">{{ nodeCount }} 节点 · {{ edgeCount }} 边</span>
       </div>
       <div class="graph-actions">
@@ -34,8 +34,7 @@
       <a-input
         v-model:value="searchKeywords"
         class="search-keywords"
-        placeholder="逗号分隔，如：客户号,贷款号"
-        aria-label="关键词，逗号分隔，如：客户号,贷款号"
+        placeholder="逗号分隔，如：账户,贷款"
         allow-clear
         :status="searchError ? 'error' : undefined"
         @change="onSearchInputChange"
@@ -69,7 +68,7 @@
 
         <div v-if="loading" class="graph-overlay" role="status" aria-live="polite">
           <a-spin size="large" />
-          <span class="overlay-text">加载本体图…</span>
+          <span class="overlay-text">加载本体图谱…</span>
         </div>
         <div v-else-if="error" class="graph-overlay">
           <a-result status="error" :title="error">

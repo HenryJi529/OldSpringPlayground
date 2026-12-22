@@ -21,28 +21,6 @@
     --font-body: "IBM Plex Sans", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #10161e;
-      --surface: #18212c;
-      --fg: #dce6f0;
-      --muted: #90a3b6;
-      --accent: #6ea9df;
-      --accent-soft: #1d3049;
-      --line: #2b3949;
-      color-scheme: dark;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #10161e;
-    --surface: #18212c;
-    --fg: #dce6f0;
-    --muted: #90a3b6;
-    --accent: #6ea9df;
-    --accent-soft: #1d3049;
-    --line: #2b3949;
-    color-scheme: dark;
-  }
   body {
     background: var(--bg);
     color: var(--fg);
@@ -946,7 +924,7 @@ erDiagram
 <script>
   mermaid.initialize({
     startOnLoad: true,
-    theme: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default",
+    theme: "default",
     er: { layoutDirection: "LR", useMaxWidth: false }
   });
 </script>

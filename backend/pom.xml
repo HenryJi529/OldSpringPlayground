@@ -185,4 +185,43 @@
         </plugins>
     </build>
 
+    <profiles>
+        <!--开发环境-->
+        <profile>
+            <id>dev</id>
+            <properties>
+                <environment>dev</environment>
+                <spring-boot.repackage.skip>true</spring-boot.repackage.skip>
+            </properties>
+            <activation>
+                <activeByDefault>true</activeByDefault>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-jar-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>default-jar</id>
+                                <!-- 开发环境只编译和测试，不生成普通 JAR；生产环境由默认生命周期打包。 -->
+                                <phase>none</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <!--生产环境-->
+        <profile>
+            <id>prod</id>
+            <properties>
+                <environment>prod</environment>
+                <spring-boot.repackage.skip>false</spring-boot.repackage.skip>
+            </properties>
+            <build>
+                <finalName>web</finalName>
+            </build>
+        </profile>
+    </profiles>
 </project>

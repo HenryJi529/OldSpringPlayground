@@ -63,14 +63,14 @@ app:
     ttl: 604800000 # 1000L * 60 * 60 * 24 * 7
   auth:
     users:
-      - account: '100000'
-        name: '王二'
-        password: 'password'
-      - account: '100001'
+      - account: '1000000'
         name: '张三'
         password: 'password'
-      - account: '100002'
+      - account: '1000001'
         name: '李四'
+        password: 'password'
+      - account: '1000002'
+        name: '王五'
         password: 'password'
     roles:
       - tag: "system_admin"
@@ -94,10 +94,10 @@ app:
         - "sys:survey:edit"
         - "sys:survey:delete"
     user-roles:
-      "100000":
+      "1000000":
         - "system_admin"
         - "survey_admin"
-      "100001":
+      "1000001":
         - "survey_admin"
   ai:
     chat:

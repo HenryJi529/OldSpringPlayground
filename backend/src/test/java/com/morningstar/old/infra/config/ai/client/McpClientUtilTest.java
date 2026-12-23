@@ -18,7 +18,7 @@ public class McpClientUtilTest {
     public void testCreateToken() {
         long ttl = 604800;
         clientProperties.getSigning().setTtlSeconds(ttl);
-        String token = mcpClientUtil.createToken("100001");
+        String token = mcpClientUtil.createToken("1000000");
         Claims claims = mcpClientUtil.parseToken(token);
         assert claims.getExpiration().getTime()-claims.getIssuedAt().getTime() == ttl*1000;
         log.info(token);

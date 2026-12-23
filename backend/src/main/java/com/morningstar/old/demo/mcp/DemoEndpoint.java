@@ -150,11 +150,11 @@ public class DemoEndpoint implements IMcpServerEndpoint {
      */
     public static class EnterpriseStore {
         private static final List<Enterprise> DATA = Arrays.asList(
-                new Enterprise("1", "晨星科技有限公司", "01", "1", null, managerSet("100000", "100001")),
-                new Enterprise("2", "晨星数据服务有限公司", "01", "0", "注册资本2000万，主营数据服务，员工45人，年营收3000万", managerSet("100001")),
-                new Enterprise("3", "晨光生物科技有限公司", "02", "1", "注册资本8000万，主营生物医药研发，员工200人，年营收1.5亿", managerSet("100002")),
-                new Enterprise("4", "老泉贸易有限公司", "03", "0", "注册资本1000万，主营进出口贸易，员工30人，年营收5000万", managerSet("100000", "100002")),
-                new Enterprise("5", "晨光餐饮管理有限公司", "04", "1", "注册资本500万，主营连锁餐饮，员工80人，年营收2000万", managerSet("100001"))
+                new Enterprise("1", "晨星科技有限公司", "01", "1", null, managerSet("1000000", "1000001")),
+                new Enterprise("2", "晨星数据服务有限公司", "01", "0", "注册资本2000万，主营数据服务，员工45人，年营收3000万", managerSet("1000001")),
+                new Enterprise("3", "晨光生物科技有限公司", "02", "1", "注册资本8000万，主营生物医药研发，员工200人，年营收1.5亿", managerSet("1000002")),
+                new Enterprise("4", "老泉贸易有限公司", "03", "0", "注册资本1000万，主营进出口贸易，员工30人，年营收5000万", managerSet("1000000", "1000002")),
+                new Enterprise("5", "晨光餐饮管理有限公司", "04", "1", "注册资本500万，主营连锁餐饮，员工80人，年营收2000万", managerSet("1000001"))
         );
 
         private static Set<String> managerSet(String... accounts) {

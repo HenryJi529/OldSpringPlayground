@@ -53,6 +53,8 @@ public class UserServiceImpl implements UserService {
         redisTemplate.opsForValue().set(RedisConstant.AUTH_LOGIN + RedisConstant.KEY_SEPARATOR + loginUser.getUser().getAccount(), loginUser, jwtProperties.getTtl(), TimeUnit.MILLISECONDS);
 
         // 组装登录成功数据
-        return new LoginResponseVo(loginUser.getUser().getAccount(), jwtUtil.create(loginUser.getUser().getAccount(), loginUser.getUsername()));
+        String account = loginUser.getUser().getAccount();
+        String name = loginUser.getUser().getName();
+        return new LoginResponseVo(account, name, jwtUtil.create(account, name));
     }
 }

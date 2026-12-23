@@ -14,6 +14,8 @@ import lombok.NoArgsConstructor;
 public class LoginResponseVo {
     @Schema(description = "账号")
     private String account;
+    @Schema(description = "姓名")
+    private String name;
     @Schema(description = "凭证")
     private String token;
 }

@@ -3,7 +3,7 @@
     <header class="chat-header">
       <div class="brand"><img class="brand-icon" src="/favicon.svg" alt="" />智能问数</div>
       <div class="chat-header-actions">
-        <span class="chat-account">{{ auth.account }}</span>
+        <span class="chat-account">{{ auth.name }}（{{ auth.account }}）</span>
         <a-button size="small" shape="round" @click="onOpenGraph">
           <ApartmentOutlined /> 本体图谱
         </a-button>

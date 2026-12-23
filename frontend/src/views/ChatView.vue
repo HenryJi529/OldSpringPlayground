@@ -3,7 +3,7 @@
     <header class="chat-header">
       <div class="brand"><img class="brand-icon" src="/favicon.svg" alt="" />智能问数</div>
       <div class="chat-header-actions">
-        <div class="chat-resource-actions">
+        <div class="chat-tool-actions">
           <a-button size="small" shape="round" @click="onOpenGraph">
             <ApartmentOutlined /> 本体图谱
           </a-button>
@@ -11,7 +11,7 @@
             <FileTextOutlined /> 数据资料
           </a-button>
         </div>
-        <a-button size="small" shape="round" title="新会话" @click="onNewSession">
+        <a-button class="chat-new-session" type="primary" size="small" shape="round" title="新会话" @click="onNewSession">
           <PlusOutlined /> 新会话
         </a-button>
         <div class="chat-user-actions">
@@ -193,14 +193,14 @@ watch(
 }
 
 .chat-header-actions,
-.chat-resource-actions,
+.chat-tool-actions,
 .chat-user-actions {
   display: flex;
   align-items: center;
 }
 
 .chat-header-actions,
-.chat-resource-actions {
+.chat-tool-actions {
   gap: 12px;
 }
 
@@ -402,30 +402,42 @@ watch(
   resize: none;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 650px) {
   .chat-header {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    column-gap: 8px;
     row-gap: 10px;
     padding: 12px 16px;
   }
 
-  .chat-header-actions {
-    flex: 1;
-    min-width: 0;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 10px 8px;
+  .brand {
+    grid-column: 1;
+    grid-row: 1;
   }
 
-  .chat-resource-actions {
-    order: 2;
-    flex-basis: 100%;
-    justify-content: flex-end;
-    gap: 8px;
+  .chat-header-actions {
+    display: contents;
+  }
+
+  .chat-new-session {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
   }
 
   .chat-user-actions {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
     min-width: 0;
+  }
+
+  .chat-tool-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+    gap: 8px;
   }
 
   .chat-account {
@@ -446,41 +458,40 @@ watch(
 
 @media (max-width: 380px) {
   .chat-header {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    column-gap: 8px;
+    column-gap: 4px;
+    padding: 12px;
   }
 
   .brand {
-    grid-column: 1;
-    grid-row: 1;
+    gap: 4px;
+    font-size: 14px;
   }
 
-  .chat-header-actions {
-    display: contents;
+  .brand-icon {
+    width: 24px;
+    height: 24px;
   }
 
-  .chat-header-actions > .ant-btn {
-    grid-column: 1;
-    grid-row: 2;
-    justify-self: start;
+  .chat-header .chat-new-session {
+    padding: 0 4px;
+    font-size: 12px;
   }
 
-  .chat-user-actions {
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: end;
+  .chat-account {
+    max-width: none;
+    font-size: 12px;
   }
 
-  .chat-resource-actions {
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: end;
-    flex-basis: auto;
+  .chat-user-actions :deep(.ant-btn) {
+    padding: 0 2px;
+    font-size: 12px;
+  }
+
+  .chat-tool-actions {
     gap: 4px;
   }
 
-  .chat-resource-actions :deep(.ant-btn) {
+  .chat-tool-actions :deep(.ant-btn) {
     padding: 0 6px;
     font-size: 12px;
   }
